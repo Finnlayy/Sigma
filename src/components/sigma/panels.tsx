@@ -1,4 +1,5 @@
 import DesktopServicesPanel from "./DesktopServicesPanel";
+import { LuxAlgoLibraryPanel, PinetsRunnerPanel, PropFirmSimPanel, LuxAlgoChartPanel } from "./LuxAlgoPanels";
 import { z } from "zod";
 /**
  * =========================================================
@@ -152,27 +153,37 @@ export function PanelShell({
   icon,
   actions,
   children,
+  scroll = true,
+  bodyClassName,
 }: {
   title: string;
   icon: React.ReactNode;
   actions?: React.ReactNode;
   children: React.ReactNode;
+  /** Charts and editors manage their own viewport; data panels scroll by default. */
+  scroll?: boolean;
+  bodyClassName?: string;
 }) {
+  const body = (
+    <div className={bodyClassName ?? "p-3 text-xs"}>{children}</div>
+  );
   return (
     <Card
       size="sm"
-      className="flex h-full min-h-0 flex-col gap-0 rounded-xl border border-white/10 bg-[#0a0a0c]/80 py-0 shadow-2xl backdrop-blur-md ring-0"
+      className="flex h-full min-h-0 flex-col gap-0 rounded-none border-0 bg-[#101013] py-0 shadow-none ring-0"
     >
-      <div className="flex items-center justify-between border-b border-white/5 px-3 py-1.5">
-        <div className="flex items-center gap-2 font-mono text-xs uppercase tracking-wider text-neutral-400">
-          {icon}
-          {title}
+      <div className="flex h-9 flex-none items-center justify-between gap-2 border-b border-[#222228] bg-[#101013] px-3 py-1">
+        <div className="flex min-w-0 items-center gap-2 text-[11px] font-medium tracking-normal text-zinc-300">
+          <span className="flex-none text-zinc-500">{icon}</span>
+          <span className="truncate">{title}</span>
         </div>
-        <div className="flex items-center gap-1">{actions}</div>
+        <div className="flex flex-none items-center gap-1">{actions}</div>
       </div>
-      <ScrollArea className="min-h-0 flex-1">
-        <div className="p-3 text-xs">{children}</div>
-      </ScrollArea>
+      {scroll ? (
+        <ScrollArea className="min-h-0 flex-1">{body}</ScrollArea>
+      ) : (
+        body
+      )}
     </Card>
   );
 }
@@ -240,22 +251,49 @@ export function FeedBadge({
         DISCONNECTED
       </span>
     );
+  const source = (feed.source || "unknown").toLowerCase();
   const tone =
-    feed.source === "tv_scraper"
+    source === "tv_scraper"
       ? "border-emerald-500/40 text-emerald-400"
-      : feed.source === "cache_stale"
+      : source === "cache_stale"
         ? "border-amber-500/40 text-amber-400"
-        : "border-zinc-600/40 text-zinc-400";
-  const label =
-    feed.source === "tv_scraper"
-      ? "LIVE :8001"
-      : feed.source === "cache_stale"
-        ? "STALE CACHE"
-        : "SYNTHETIC";
+        : source === "binance"
+          ? "border-yellow-400/40 text-yellow-300"
+          : source === "mexc" || source === "mext"
+            ? "border-sky-500/40 text-sky-300"
+            : source === "hyperliquid"
+              ? "border-cyan-500/40 text-cyan-300"
+              : source === "yahoo" || source === "yahoo_finance"
+                ? "border-violet-500/40 text-violet-300"
+                : source === "msn" || source === "msn_finance"
+                  ? "border-indigo-500/40 text-indigo-300"
+                  : source === "coinmarketcap" || source === "coinmarketbase" || source === "coinbase"
+                    ? "border-orange-500/40 text-orange-300"
+                    : source === "ccxt"
+                      ? "border-lime-500/40 text-lime-300"
+                      : "border-zinc-600/40 text-zinc-400";
+  const labelMap: Record<string, string> = {
+    tv_scraper: "LIVE :8001",
+    cache_stale: "STALE CACHE",
+    synthetic: "SYNTHETIC",
+    binance: "BINANCE",
+    mexc: "MEXC",
+    mext: "MEXC",
+    hyperliquid: "HYPERLIQUID",
+    yahoo: "YAHOO",
+    yahoo_finance: "YAHOO",
+    msn: "MSN",
+    msn_finance: "MSN",
+    coinmarketcap: "CMC",
+    coinmarketbase: "CMC",
+    coinbase: "COINBASE",
+    ccxt: "CCXT",
+  };
+  const label = labelMap[source] || source.toUpperCase() || "SYNTHETIC";
   return (
     <span
       className={`rounded border px-1 py-0.5 font-mono text-[9px] font-bold tracking-wide tabular-nums ${tone}`}
-      title={feed.upstream_error || `source=${feed.source}`}
+      title={feed.upstream_error || `source=${feed.source}${feed.via ? ` via ${feed.via}` : ""}`}
     >
       {labelOverride || label}
       {feed.age_s ? ` ${Math.round(feed.age_s)}s` : ""}
@@ -568,6 +606,8 @@ const SIGMA_OVERLAY_EVENT = "sigma:chart-overlays";
 export function MarketChart() {
   const [symbol, setSymbol] = useState("BTC/USD");
   const [interval, setIntervalMin] = useState(15);
+  const [source, setSource] = useState("");
+  const [sources, setSources] = useState<Array<{ name: string; display_name: string; available: boolean }>>([]);
   const [candles, setCandles] = useState<Candle[]>([]);
   const [markers, setMarkers] = useState<ChartMarker[]>([]);
   const [priceLines, setPriceLines] = useState<ChartPriceLine[]>([]);
@@ -590,15 +630,27 @@ export function MarketChart() {
     "off",
   );
 
+  // Load available sources once (fail-closed: falls back to default)
+  useEffect(() => {
+    let cancelled = false;
+    void sigmaApi.marketSources().then((r) => {
+      if (cancelled || !r?.sources?.length) return;
+      setSources(r.sources);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const load = useCallback(async () => {
-    const primary = await sigmaApi.ohlc(symbol, interval, 300);
+    const primary = await sigmaApi.ohlc(symbol, interval, 300, source);
     const out = primary ?? (await sigmaApi.ohlcFallback(symbol, interval, 300));
     setFeed(primary?.feed ?? null);
     if (out?.candles?.length) {
       setCandles(out.candles);
       setError("");
-    } else setError("no candles — start the sidecar: bin/sigma-scraper");
-  }, [symbol, interval]);
+    } else setError("no candles — start the sidecar: bin/sigma-scraper or switch source");
+  }, [symbol, interval, source]);
 
   useEffect(() => {
     void load();
@@ -867,15 +919,43 @@ export function MarketChart() {
     <PanelShell
       title="Market Chart"
       icon={<Activity size={13} />}
+      scroll={false}
+      bodyClassName="flex min-h-0 flex-1 flex-col overflow-hidden p-3 text-xs"
       actions={
         <>
           <FeedBadge feed={feed} />
+          <select
+            value={source}
+            onChange={(e) => setSource(e.target.value)}
+            className="rounded border border-zinc-700 bg-zinc-900 px-1 py-0.5 text-[10px] max-w-[110px]"
+            title="OHLC data source"
+          >
+            <option value="">AUTO</option>
+            {sources.length ? (
+              sources.map((s) => (
+                <option key={s.name} value={s.name}>
+                  {s.display_name}
+                </option>
+              ))
+            ) : (
+              <>
+                <option value="tv_scraper">TradingView</option>
+                <option value="binance">Binance</option>
+                <option value="mexc">MEXC</option>
+                <option value="hyperliquid">Hyperliquid</option>
+                <option value="coinmarketcap">CoinMarketCap</option>
+                <option value="ccxt">CCXT</option>
+                <option value="yahoo">Yahoo Finance</option>
+                <option value="msn">MSN Finance</option>
+              </>
+            )}
+          </select>
           <select
             value={symbol}
             onChange={(e) => setSymbol(e.target.value)}
             className="rounded border border-zinc-700 bg-zinc-900 px-1 py-0.5 text-[10px]"
           >
-            {["BTC/USD", "ETH/USD", "XRP/USD", "SOL/USD"].map((s) => (
+            {["BTC/USD", "ETH/USD", "XRP/USD", "SOL/USD", "ADA/USD", "DOGE/USD", "AVAX/USD", "LINK/USD"].map((s) => (
               <option key={s}>{s}</option>
             ))}
           </select>
@@ -884,9 +964,9 @@ export function MarketChart() {
             onChange={(e) => setIntervalMin(Number(e.target.value))}
             className="rounded border border-zinc-700 bg-zinc-900 px-1 py-0.5 text-[10px]"
           >
-            {[1, 5, 15, 60, 240].map((i) => (
+            {[1, 5, 15, 60, 240, 1440].map((i) => (
               <option key={i} value={i}>
-                {i}m
+                {i >= 1440 ? "1d" : `${i}m`}
               </option>
             ))}
           </select>
@@ -922,17 +1002,22 @@ export function MarketChart() {
           </button>
         ))}
       </div>
-      {candles?.length ? (
-        <TvLightweightChart
-          candles={candles}
-          markers={mergedMarkers}
-          priceLines={mergedLines}
-          seriesKey={`${symbol}:${interval}:${Object.values(overlays).join("")}`}
-          height={240}
-        />
-      ) : (
-        <div className="text-zinc-600">{error || "loading…"}</div>
-      )}
+      <div className="min-h-[260px] min-w-0 flex-1 overflow-hidden rounded border border-[#1e1e24] bg-[#08080a]">
+        {candles?.length ? (
+          <TvLightweightChart
+            candles={candles}
+            markers={mergedMarkers}
+            priceLines={mergedLines}
+            seriesKey={`${symbol}:${interval}:${source}:${Object.values(overlays).join("")}`}
+            height="100%"
+            theme="terminal"
+          />
+        ) : (
+          <div className="grid h-full min-h-[260px] place-items-center px-4 text-center text-[11px] text-zinc-500">
+            {error || "Loading market data…"}
+          </div>
+        )}
+      </div>
       {overlays.cosPhi && (
         <div className="mt-1 rounded border border-zinc-800 bg-zinc-950/40 px-2 py-1">
           <div className="mb-0.5 text-[9px] uppercase text-zinc-500">
@@ -955,11 +1040,14 @@ export function MarketChart() {
           Overlay-Feeds absent — keine erfundenen Zonen (fail-closed)
         </div>
       )}
-      <div className="mt-2 text-[10px] text-zinc-500">
-        Lightweight Charts · Loop C sidecar (:8001) · WS {streamStatus} ·{" "}
-        {candles?.length} candles
-        {feed?.source === "synthetic" &&
-          " · deterministic offline feed — not for live decisions"}
+      <div className="mt-2 flex flex-wrap gap-1 text-[10px] text-zinc-500">
+        <span>Lightweight Charts</span>
+        <span>·</span>
+        <span>
+          {feed?.source ? feed.source.toUpperCase() : "AUTO"} {feed?.exchange ? `(${feed.exchange})` : ""} · WS {streamStatus} · {candles?.length} candles
+        </span>
+        {feed?.source === "synthetic" && <span>· deterministic offline feed — not for live decisions</span>}
+        {sources.length > 0 && <span className="ml-auto text-[9px] text-zinc-600">{sources.length} sources · {source || "auto"}</span>}
       </div>
     </PanelShell>
   );
@@ -2490,6 +2578,88 @@ export function NetronVisualizerPanel() {
   );
 }
 
+export function MarketDataSourcesPanel() {
+  const [sources, setSources] = useState<Array<{ name: string; display_name: string; available: boolean; requires_api_key?: boolean; base_url?: string; env_key?: string }>>([]);
+  const [scraper, setScraper] = useState<ScraperHealth | null>(null);
+  const [testing, setTesting] = useState<string | null>(null);
+  const [testResult, setTestResult] = useState<Record<string, string>>({});
+
+  const load = useCallback(async () => {
+    const [src, health] = await Promise.all([sigmaApi.marketSources(), sigmaApi.scraperHealth()]);
+    if (src?.sources) setSources(src.sources);
+    if (health) setScraper(health);
+  }, []);
+
+  useEffect(() => {
+    void load();
+    const id = setInterval(load, 15000);
+    return () => clearInterval(id);
+  }, [load]);
+
+  const testSource = async (name: string) => {
+    setTesting(name);
+    try {
+      const r = await sigmaApi.ohlc("BTC/USD", 15, 5, name);
+      if (r?.candles?.length) setTestResult((p) => ({ ...p, [name]: `✓ ${r.candles.length} candles · ${r.feed?.source}` }));
+      else setTestResult((p) => ({ ...p, [name]: "✗ empty" }));
+    } catch (e) {
+      setTestResult((p) => ({ ...p, [name]: `✗ ${String(e).slice(0, 80)}` }));
+    } finally {
+      setTesting(null);
+    }
+  };
+
+  return (
+    <PanelShell
+      title="Market Data Sources"
+      icon={<Activity size={13} className="text-emerald-400" />}
+      actions={<IconBtn onClick={load} title="Reload"><RefreshCw size={12} /></IconBtn>}
+    >
+      <div className="mb-2 text-[10px] text-zinc-500">
+        7 new providers + TradingView sidecar. Auto fail-closed, no invented candles. Source selected in Market Chart.
+      </div>
+      <div className="grid gap-2">
+        {sources.map((s) => (
+          <div key={s.name} className="flex items-center justify-between rounded border border-zinc-800 bg-zinc-900/40 px-2 py-1.5">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className={`h-2 w-2 rounded-full ${s.available ? "bg-emerald-500" : "bg-amber-500"}`} />
+              <span className="font-mono text-[11px] font-semibold text-zinc-200">{s.display_name}</span>
+              <span className="text-[9px] text-zinc-500">{s.name}</span>
+              {s.requires_api_key && <span className="rounded bg-zinc-800 px-1 text-[9px] text-zinc-400">key?</span>}
+            </div>
+            <div className="flex items-center gap-1">
+              <span className="hidden sm:inline text-[10px] text-zinc-500">{testResult[s.name] || ""}</span>
+              <button
+                onClick={() => testSource(s.name)}
+                disabled={testing === s.name}
+                className="rounded border border-zinc-700 px-1.5 py-0.5 text-[10px] text-zinc-300 hover:border-sky-500 disabled:opacity-50"
+              >
+                {testing === s.name ? "…" : "Test"}
+              </button>
+            </div>
+          </div>
+        ))}
+        {!sources.length && <div className="text-zinc-600">Loading sources…</div>}
+      </div>
+      <div className="mt-3 rounded border border-zinc-800 bg-zinc-900/30 p-2">
+        <div className="mb-1 text-[10px] uppercase text-zinc-500">TradingView Sidecar</div>
+        <div className="grid grid-cols-2 gap-2 font-mono text-[11px]">
+          <div><span className="text-zinc-500">status</span> {scraper?.ok ? "online" : "offline"}</div>
+          <div><span className="text-zinc-500">url</span> {scraper?.base_url || "http://127.0.0.1:8001"}</div>
+          <div><span className="text-zinc-500">cache hit</span> {Math.round((scraper?.cache?.hit_ratio ?? 0) * 100)}%</div>
+          <div><span className="text-zinc-500">rate</span> {scraper?.rate_limit?.rate_per_min ?? 60}/min</div>
+        </div>
+        <div className="mt-1 text-[10px] text-zinc-500">
+          Env overrides: SIGMA_TV_SCRAPER_URL, SIGMA_BINANCE_BASE_URL, SIGMA_MEXC_BASE_URL, SIGMA_CMC_API_KEY, SIGMA_CCXT_EXCHANGE (pip install ccxt), SIGMA_HYPERLIQUID_BASE_URL, SIGMA_YAHOO_BASE_URL, SIGMA_MSN_BASE_URL
+        </div>
+      </div>
+      <div className="mt-2 text-[10px] leading-relaxed text-zinc-500">
+        <strong className="text-zinc-400">Usage:</strong> In Market Chart select AUTO (tries TV → Binance fallback) or pick a specific source. All providers expose normalized {`{ts,o,h,l,c,v}`} candles. Fail-closed: 503 if every provider is down, no synthetic fill-in.
+      </div>
+    </PanelShell>
+  );
+}
+
 export function ProcessLogView() {
   return <ProcessLogViewImpl />;
 }
@@ -2571,6 +2741,7 @@ export const PANEL_REGISTRY: Record<string, React.ComponentType> = {
   VirtualBotDeck,
   PineStudio,
   MarketChart,
+  MarketDataSourcesPanel,
   LLMConsole,
   AcademyBadgeMatrix,
   RiskGauges,
@@ -2615,6 +2786,10 @@ export const PANEL_REGISTRY: Record<string, React.ComponentType> = {
   RiskGuardPanel_,
   UnwindPanel_,
   ResearchLabPanel_,
+  LuxAlgoLibraryPanel,
+  PinetsRunnerPanel,
+  PropFirmSimPanel,
+  LuxAlgoChartPanel,
 };
 
 export const PANEL_TITLES: Record<string, string> = {
@@ -2622,6 +2797,7 @@ export const PANEL_TITLES: Record<string, string> = {
   VirtualBotDeck: "Bot Deck",
   PineStudio: "Pine Studio",
   MarketChart: "Market",
+  MarketDataSourcesPanel: "Data Sources",
   LLMConsole: "LLM Console",
   AcademyBadgeMatrix: "Academy Badges",
   RiskGauges: "Risk Gauges",
@@ -2665,5 +2841,9 @@ export const PANEL_TITLES: Record<string, string> = {
   OnnxBrainPanel_: "ONNX Brain",
   RiskGuardPanel_: "Risk Guard",
   UnwindPanel_: "Unwind",
+  LuxAlgoLibraryPanel: "LuxAlgo Library",
+  PinetsRunnerPanel: "PineTS Runner",
+  PropFirmSimPanel: "Prop Firm Sim",
+  LuxAlgoChartPanel: "Vela Chart",
   ResearchLabPanel_: "Research Lab",
 };

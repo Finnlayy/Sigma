@@ -49,7 +49,8 @@ interface Props {
   priceLines?: ChartPriceLine[];
   /** Change when symbol/interval switches so lines/markers reset cleanly. */
   seriesKey?: string;
-  height?: number;
+  /** Fixed pixel height, or fill the parent and follow its ResizeObserver. */
+  height?: number | "100%";
   /** Guide dark terminal theme; default keeps Sigma zinc terminal look. */
   theme?: "sigma" | "terminal";
 }
@@ -85,16 +86,19 @@ export default memo(function TvLightweightChart({
     c: number;
   } | null>(null);
   const lastSeriesKeyRef = useRef(seriesKey);
+  const heightRef = useRef(height);
+  heightRef.current = height;
 
   useEffect(() => {
     if (!ref.current) return;
     const terminal = theme === "terminal";
     const chart = createChart(ref.current, {
-      height,
+      height:
+        typeof height === "number" ? height : ref.current.clientHeight || 260,
       layout: {
         background: {
           type: ColorType.Solid,
-          color: terminal ? "#131722" : "transparent",
+          color: terminal ? "#08080a" : "transparent",
         },
         textColor: terminal ? "#d1d4dc" : "#a1a1aa",
         fontSize: 10,
@@ -139,7 +143,12 @@ export default memo(function TvLightweightChart({
     markersApiRef.current = createSeriesMarkers(candleSeriesRef.current, []);
 
     const observer = new ResizeObserver(() => {
-      chart.applyOptions({ width: ref.current?.clientWidth ?? 300 });
+      chart.applyOptions({
+        width: ref.current?.clientWidth ?? 300,
+        ...(heightRef.current === "100%"
+          ? { height: ref.current?.clientHeight ?? 260 }
+          : {}),
+      });
     });
     observer.observe(ref.current);
 
@@ -156,7 +165,7 @@ export default memo(function TvLightweightChart({
   }, [theme]); // remount chart when theme flips
 
   useEffect(() => {
-    if (chartRef.current) {
+    if (chartRef.current && typeof height === "number") {
       chartRef.current.applyOptions({ height });
     }
 

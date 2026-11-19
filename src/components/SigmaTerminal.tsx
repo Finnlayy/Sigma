@@ -6,26 +6,31 @@
  * System:     Manas: Ciel Core Matrix — Projekt:Sigma
  * =========================================================
  */
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
+  Check,
+  ChevronDown,
+  ChevronLeft,
   LayoutGrid,
+  LineChart,
   Plus,
   RotateCcw,
-  ShieldAlert,
-  Wifi,
-  WifiOff,
 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { PANEL_REGISTRY, PANEL_TITLES } from "./sigma/panels";
+import FocusedWorkspace, {
+  KillSwitchAlert,
+  WorkspaceStatus,
+  sectionForPanel,
+} from "./sigma/WorkspaceShell";
 import {
   SigmaDock,
   addPanelToActive,
@@ -41,6 +46,7 @@ import {
 
 const STORAGE_KEY = "sigma.terminal.layout.v2";
 const PRESET_KEY = "sigma.terminal.preset.v1";
+const MODE_KEY = "sigma.terminal.mode.v1";
 
 export const PRESETS = [
   "BOT_COCKPIT",
@@ -261,6 +267,10 @@ export default function SigmaTerminal() {
   const [tree, setTree] = useState<DockNode>(() =>
     loadTree((localStorage.getItem(PRESET_KEY) as Preset) || "BOT_COCKPIT"),
   );
+  const [mode, setMode] = useState<"focused" | "advanced">(() =>
+    localStorage.getItem(MODE_KEY) === "advanced" ? "advanced" : "focused",
+  );
+  const [activePanel, setActivePanel] = useState("MarketChart");
   const [activeTabset, setActiveTabset] = useState("");
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [latencyMs, setLatencyMs] = useState<number | null>(null);
@@ -280,28 +290,18 @@ export default function SigmaTerminal() {
     return () => clearInterval(id);
   }, []);
 
-  // Scout „Provisionieren“ → Fractal/Ladder Panel fokussieren/öffnen
+  // Scout "Provisionieren" opens the requested tool in the focused shell.
   useEffect(() => {
     const onFocus = (ev: Event) => {
       const detail = (ev as CustomEvent<SigmaFocusPanelDetail>).detail;
       if (!detail?.panelId || !(detail.panelId in PANEL_REGISTRY)) return;
-      setTree((prev) => {
-        const target = activeTabset || collectFirstTabset(prev);
-        const next = addPanelToActive(prev, target, detail.panelId);
-        try {
-          localStorage.setItem(
-            STORAGE_KEY,
-            JSON.stringify({ preset, tree: next }),
-          );
-        } catch {
-          /* ignore */
-        }
-        return next;
-      });
+      setActivePanel(detail.panelId);
+      setMode("focused");
+      localStorage.setItem(MODE_KEY, "focused");
     };
     window.addEventListener(SIGMA_FOCUS_PANEL_EVENT, onFocus);
     return () => window.removeEventListener(SIGMA_FOCUS_PANEL_EVENT, onFocus);
-  }, [activeTabset, preset]);
+  }, []);
 
   const persist = useCallback(
     (next: DockNode, p = preset) => {
@@ -325,133 +325,171 @@ export default function SigmaTerminal() {
     persist(buildTree(p), p);
   };
 
-  const open = collectPanels(tree);
-  const missing = useMemo(
-    () => Object.keys(PANEL_REGISTRY).filter((k) => !open.has(k)),
-    [tree],
-  );
+  const openAdvanced = () => {
+    setMode("advanced");
+    localStorage.setItem(MODE_KEY, "advanced");
+  };
+
+  const openFocused = () => {
+    setMode("focused");
+    localStorage.setItem(MODE_KEY, "focused");
+  };
 
   const online = !!health;
   const killed = !!health?.kill_switch;
 
+  if (mode === "focused") {
+    return (
+      <FocusedWorkspace
+        activePanel={activePanel}
+        onSelectPanel={setActivePanel}
+        health={health}
+        latencyMs={latencyMs}
+        killed={killed}
+        onOpenAdvanced={openAdvanced}
+      />
+    );
+  }
+
+  const open = collectPanels(tree);
+  const missing = Object.keys(PANEL_REGISTRY).filter((key) => !open.has(key));
+  const activeSection = sectionForPanel(activePanel);
+
   return (
-    <div className="flex h-screen min-h-0 flex-col bg-background text-foreground">
-      <div className="flex flex-wrap items-center gap-2 border-b border-border bg-card px-3 py-1.5">
-        <div className="flex items-center gap-2 text-sm font-semibold tracking-wide">
-          <LayoutGrid size={15} className="text-sky-400" /> SIGMA TERMINAL
+    <div className="sigma-workspace flex h-full min-h-0 flex-col bg-[#08080a] text-[#f4f4f4]">
+      <header className="workspace-topbar">
+        <button
+          type="button"
+          className="workspace-brand"
+          onClick={openFocused}
+          aria-label="Return to focused workspace"
+        >
+          <span className="workspace-brand__mark" aria-hidden="true">
+            <LineChart size={15} strokeWidth={2.2} />
+          </span>
+          <span className="workspace-brand__name">SIGMA</span>
+          <span className="workspace-brand__descriptor">Trading workspace</span>
+        </button>
+        <div className="workspace-advanced-title">
+          <LayoutGrid size={13} />
+          Advanced layouts
         </div>
-
-        <ToggleGroup
-          type="single"
-          size="sm"
-          variant="outline"
-          value={preset}
-          onValueChange={(v) => {
-            if (v) applyPreset(v as Preset);
-          }}
-          className="flex-wrap justify-start"
-        >
-          {PRESETS.map((p) => (
-            <ToggleGroupItem
-              key={p}
-              value={p}
-              className="h-7 px-2 text-[10px] font-semibold tracking-wide"
-            >
-              {p.replace(/_/g, " ")}
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
-
-        <Button
-          variant="outline"
-          size="icon-xs"
-          title="Reset layout"
-          aria-label="Reset layout"
-          onClick={() => applyPreset(preset)}
-        >
-          <RotateCcw className="size-3" />
-        </Button>
-
-        {missing.length > 0 && (
+        <div className="workspace-topbar__actions">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="outline" size="sm" className="h-7 text-[10px]">
-                <Plus className="size-3" /> Panel
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-7 gap-2 border-[#34353b] bg-[#101013] px-2.5 text-[11px] text-zinc-300"
+              >
+                {preset.replace(/_/g, " ")}
+                <ChevronDown className="size-3" />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent
-              align="start"
-              className="max-h-72 overflow-auto"
+              align="end"
+              className="max-h-96 w-64 overflow-y-auto border-[#34353b] bg-[#131317]"
             >
-              {missing.map((m) => (
+              <DropdownMenuLabel className="text-[10px] uppercase tracking-wider text-zinc-500">
+                Docking presets
+              </DropdownMenuLabel>
+              {PRESETS.map((p) => (
                 <DropdownMenuItem
-                  key={m}
-                  onClick={() => {
-                    const target = activeTabset || collectFirstTabset(tree);
-                    persist(addPanelToActive(tree, target, m));
-                  }}
+                  key={p}
+                  onClick={() => applyPreset(p)}
+                  className="justify-between text-xs"
                 >
-                  {PANEL_TITLES[m] ?? m}
+                  {p.replace(/_/g, " ")}
+                  {p === preset && <Check className="size-3 text-sky-400" />}
                 </DropdownMenuItem>
               ))}
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={openFocused} className="text-xs">
+                <ChevronLeft /> Return to focused workspace
+              </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
-        )}
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-7 px-2 text-[11px] text-zinc-400"
+            onClick={openFocused}
+          >
+            <ChevronLeft size={13} /> Done
+          </Button>
+        </div>
+      </header>
 
-        <div className="ml-auto flex items-center gap-2 font-mono text-[10px]">
-          <Badge variant={online ? "outline" : "destructive"} className="gap-1">
-            {online ? <Wifi size={11} /> : <WifiOff size={11} />} core
-          </Badge>
-          <span
-            className={
-              health?.scraper_ok ? "text-emerald-400" : "text-muted-foreground"
-            }
+      {killed && <KillSwitchAlert />}
+
+      <div className="workspace-toolbar">
+        <div className="workspace-toolbar__location">
+          <span>Custom workspace</span>
+          <span className="text-zinc-600">/</span>
+          <strong>{preset.replace(/_/g, " ")}</strong>
+        </div>
+        <div className="workspace-toolbar__actions">
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-7 gap-1.5 px-2 text-[11px] text-zinc-400"
+            title="Reset this layout"
+            onClick={() => applyPreset(preset)}
           >
-            scraper
-          </span>
-          <span
-            className={
-              health?.tv_worker_ok
-                ? "text-emerald-400"
-                : "text-muted-foreground"
-            }
-          >
-            tv-worker
-          </span>
-          <Badge variant={health?.live_trading ? "destructive" : "secondary"}>
-            {health?.live_trading ? "LIVE" : "SHADOW"}
-          </Badge>
-          <span className="text-muted-foreground">
-            {latencyMs != null ? `${latencyMs}ms` : "—"}
-          </span>
-          <span className="text-muted-foreground">
-            L{health?.blueprint?.autonomy_level ?? 4} · v
-            {health?.blueprint?.blueprint_version ?? "1.2.0"}
-          </span>
+            <RotateCcw size={12} /> Reset layout
+          </Button>
+          {missing.length > 0 && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-7 gap-1.5 px-2 text-[11px] text-zinc-400"
+                >
+                  <Plus size={12} /> Add panel
+                  <ChevronDown className="size-3" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent
+                align="end"
+                className="max-h-80 w-60 overflow-y-auto border-[#34353b] bg-[#131317]"
+              >
+                <DropdownMenuLabel className="text-[10px] uppercase tracking-wider text-zinc-500">
+                  Add to active tab group
+                </DropdownMenuLabel>
+                {missing.map((panel) => (
+                  <DropdownMenuItem
+                    key={panel}
+                    onClick={() => {
+                      const target = activeTabset || collectFirstTabset(tree);
+                      persist(addPanelToActive(tree, target, panel));
+                    }}
+                    className="text-xs"
+                  >
+                    {PANEL_TITLES[panel] ?? panel}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
         </div>
       </div>
 
-      {killed && (
-        <Alert
-          variant="destructive"
-          className="rounded-none border-x-0 border-t-0"
-        >
-          <ShieldAlert />
-          <AlertTitle>KILL SWITCH ENGAGED</AlertTitle>
-          <AlertDescription>
-            Loop A rejects every webhook (403 BLOCKED) until released.
-          </AlertDescription>
-        </Alert>
-      )}
-
-      <div className="relative min-h-0 flex-1">
+      <main className="relative min-h-0 flex-1" aria-label="Advanced docking workspace">
         <SigmaDock
           tree={tree}
           onChange={persist}
           activeTabsetId={activeTabset}
           onActiveTabset={setActiveTabset}
         />
-      </div>
+      </main>
+
+      <footer className="workspace-statusbar">
+        <WorkspaceStatus health={health} latencyMs={latencyMs} compact />
+        <span className="workspace-statusbar__hint">
+          {online ? "Connected" : "Core offline"} · {activeSection.label} tool selected in focused view
+        </span>
+      </footer>
     </div>
   );
 }

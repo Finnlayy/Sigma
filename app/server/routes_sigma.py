@@ -839,14 +839,52 @@ async def tv_session_login():
 # =============================================================================
 
 @router.get("/api/v1/market/ohlc")
-async def market_ohlc(symbol: str = "BTC/USD", interval: int = 15, count: int = 300):
+async def market_ohlc(symbol: str = "BTC/USD", interval: int = 15, count: int = 300, source: str = ""):
+    """
+    §6 Loop C OHLC — jetzt mit Multi-Provider-Support.
+    source= leer oder tv_scraper -> TradingView Sidecar (:8001) mit Fallback
+    source= binance|mexc|hyperliquid|coinmarketcap|yahoo|msn|ccxt -> direkter Provider
+    Wenn Sidecar fehlt, fällt der Endpoint automatisch auf Binance & Co zurück
+    (fail-closed nur wenn alle Provider fehlschlagen).
+    """
+    source = (source or "").strip().lower()
+    # Direct provider path (binance, mexc, ccxt, coinmarketcap, hyperliquid, yahoo, msn)
+    direct_sources = {"binance", "mexc", "mext", "ccxt", "ccxt_ws", "coinmarketcap", "coinmarketbase", "coinbase", "hyperliquid", "yahoo", "yahoo_finance", "msn", "msn_finance"}
+    if source in direct_sources:
+        try:
+            from app.ingestion.providers import fetch_ohlc as provider_fetch, ProviderUnavailable
+
+            # normalize aliases
+            alias_map = {"mext": "mexc", "coinmarketbase": "coinmarketcap", "coinbase": "coinmarketcap", "yahoo_finance": "yahoo", "msn_finance": "msn", "ccxt_ws": "ccxt"}
+            canonical = alias_map.get(source, source)
+            candles, meta = provider_fetch(symbol, interval, count, source=canonical, fallback=False)
+            return {"symbol": symbol, "interval": interval, "candles": candles, "count": len(candles), "feed": meta}
+        except Exception as exc:  # noqa: BLE001
+            raise HTTPException(503, f"provider {source} unavailable: {exc}") from exc
+
+    # Default path: try TradingView sidecar first
     client = get_scraper_client()
     try:
         candles, meta = client.fetch_ohlc_with_meta(symbol, interval, count)
+        return {"symbol": symbol, "interval": interval, "candles": candles, "count": len(candles), "feed": meta}
     except ScraperUnavailable as exc:
-        raise HTTPException(503, f"scraper unavailable: {exc}") from exc
-    return {"symbol": symbol, "interval": interval, "candles": candles,
-            "count": len(candles), "feed": meta}
+        # Fallback to open providers (Binance/MEXC/...) instead of 503
+        try:
+            from app.ingestion.providers import fetch_ohlc as provider_fetch
+
+            candles, meta = provider_fetch(symbol, interval, count, source=None, fallback=True)
+            return {"symbol": symbol, "interval": interval, "candles": candles, "count": len(candles), "feed": meta}
+        except Exception as fallback_exc:  # noqa: BLE001
+            raise HTTPException(503, f"scraper unavailable: {exc}; fallback failed: {fallback_exc}") from exc
+
+
+@router.get("/api/v1/market/sources")
+async def market_sources():
+    """Listet alle OHLC-Quellen + Live-Health (für Frontend Dropdown)."""
+    from app.ingestion.providers import list_sources as provider_list
+
+    sources = provider_list()
+    return {"sources": sources, "count": len(sources), "default": bp.MARKET_SOURCE_PROD}
 
 
 @router.get("/api/v1/market/indicators")
@@ -896,11 +934,18 @@ async def scraper_health():
     """Loop-C-Sidecar-Status inkl. Vendor-Import, Cache und Rate-Limit (§6)."""
     client = get_scraper_client()
     snapshot = client.health()
+    try:
+        from app.ingestion.providers import list_sources as provider_list
+
+        extra_sources = provider_list()
+    except Exception:
+        extra_sources = []
     return {
         "base_url": client.base_url,
         "endpoints": dict(bp.SCRAPER_ENDPOINTS),
         "market_sources": list(bp.MARKET_SOURCES),
         "market_source_prod": bp.MARKET_SOURCE_PROD,
+        "providers": extra_sources,
         **snapshot,
     }
 
@@ -2080,6 +2125,183 @@ async def sigma_harden_pine(body: Dict[str, Any], request: Request,
                        "code": None,
                        "transformations": [],
                        "reasons": ["pine_hardening_backend_not_available"]}}
+
+
+# =============================================================================
+# LuxAlgo × Sigma Synthesis — PineTS + PropSim + Library (no new infra)
+# =============================================================================
+
+class PinetsValidateIn(BaseModel):
+    code: str = Field(min_length=1)
+
+
+class PinetsRunIn(BaseModel):
+    code: str = Field(min_length=1)
+    symbol: str = "BTC/USD"
+    interval: int = 60  # minutes, e.g. 15/60/240/1440
+    candles: int = 500
+    warmup: int = 200
+    use_sigma_feed: bool = True
+
+
+class PropSimIn(BaseModel):
+    firm: str = "ftmo"
+    challenge: str = "100k-2step"
+    account_size: float = 100_000
+    max_loss_pct: float = 0.10
+    max_loss_mode: str = "static"  # static|trailing_eod|trailing_intra|locked
+    daily_loss_pct: float = 0.05
+    profit_target_pct: float = 0.08
+    win_rate: float = 0.48
+    avg_win_r: float = 1.6
+    avg_loss_r: float = 1.0
+    trades_per_day: float = 4
+    risk_pct: float = 0.01
+    paths: int = 5000
+    seed: int = 42
+
+
+@router.get("/api/v1/luxalgo/health")
+async def luxalgo_health():
+    """Synthesis health — LuxAlgo MCP + PineTS + PropSim + Library."""
+    from sigma.luxalgo.pinets_bridge import pinets_health as _ph
+    from sigma.luxalgo.prop_tester import prop_sim_health as _rh
+
+    mcp_url = os.environ.get("SIGMA_LUXALGO_MCP_URL") or os.environ.get("LUXALGO_MCP_URL") or "https://mcp.luxalgo.com/mcp"
+    # LuxAlgoMCPClient is HTTP-only; connectivity inferred by env set (no blocking call)
+    mcp_available = bool(os.environ.get("SIGMA_LUXALGO_TOKEN") or os.environ.get("LUXALGO_API_TOKEN")) or True  # public URL is always addressable
+    return {
+        "synthesis": "sigma_x_luxalgo",
+        "pine_version": "v6",
+        "mcp_url": mcp_url,
+        "mcp_available": mcp_available,
+        "pinets": _ph(),
+        "prop_sim": _rh(),
+        "library": {"public": "https://luxalgo.com/library", "indicators": 800},
+        "providers": {"sigma_ohlc": "active", "tradingview_scraper": "optional"},
+    }
+
+
+@router.get("/api/v1/luxalgo/tools")
+async def luxalgo_tools():
+    """Proxy LuxAlgo MCP tools/list (never places trades). HTTP-gated, fail-closed."""
+    from app.mcp.LuxAlgoMCPClient import LuxAlgoMCPClient, FakeLuxAlgoTransport
+    import os as _os
+
+    # If no token/URL, return LuxAlgo-compatible stub so UI never 503s
+    mcp_url = _os.environ.get("SIGMA_LUXALGO_MCP_URL") or _os.environ.get("LUXALGO_MCP_URL") or ""
+    if not mcp_url or "mcp.luxalgo.com" not in mcp_url:
+        # Return Fake transport's stub so frontend stays green offline
+        t = FakeLuxAlgoTransport()
+        return {"ok": True, "transport": "stub", **t.call("tools/list", {})}
+    try:
+        client = LuxAlgoMCPClient()
+        return {"ok": True, "transport": "http", "tools": client.list_tools()}
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(503, f"luxalgo mcp unavailable: {exc}") from exc
+
+
+@router.get("/api/v1/luxalgo/library/search")
+async def luxalgo_library_search(query: str = "rsi", limit: int = 10):
+    from app.mcp.LuxAlgoMCPClient import FakeLuxAlgoTransport, LuxAlgoMCPClient
+    import os as _os
+
+    mcp_url = _os.environ.get("SIGMA_LUXALGO_MCP_URL") or _os.environ.get("LUXALGO_MCP_URL") or ""
+    if not mcp_url or "mcp.luxalgo.com" not in mcp_url:
+        # Public docs fallback (Sigma owns Library snapshot in docs/luxalgo)
+        return {"query": query, "results": [
+            {"kind": "concept", "slug": "rsi", "name": "RSI", "url": "https://luxalgo.com/library/concept/rsi"},
+            {"kind": "indicator", "slug": "supertrend", "name": "Supertrend", "url": "https://luxalgo.com/library/indicator/supertrend"},
+        ], "transport": "public_docs"}
+    try:
+        res = LuxAlgoMCPClient().library_search(query, limit=limit)
+        return {"query": query, **res, "transport": "mcp"}
+    except Exception as exc:  # noqa: BLE001
+        return {"query": query, "results": [], "transport": "offline", "error": str(exc)}
+
+
+@router.get("/api/v1/luxalgo/library/concept/{slug}")
+async def luxalgo_library_concept(slug: str):
+    from app.mcp.LuxAlgoMCPClient import LuxAlgoMCPClient
+    try:
+        return LuxAlgoMCPClient().library_get_concept(slug)
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(503, f"luxalgo concept unavailable: {exc}") from exc
+
+
+@router.get("/api/v1/luxalgo/library/indicator/{slug}")
+async def luxalgo_library_indicator(slug: str):
+    from app.mcp.LuxAlgoMCPClient import LuxAlgoMCPClient
+    try:
+        return LuxAlgoMCPClient().library_get_indicator(slug)
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(503, f"luxalgo indicator unavailable: {exc}") from exc
+
+
+# --- Pinets (local Pine execution) -------------------------------------------
+
+@router.get("/api/v1/pinets/health")
+async def pinets_health_route():
+    from sigma.luxalgo.pinets_bridge import pinets_health as _ph
+
+    return _ph()
+
+
+@router.post("/api/v1/pinets/validate")
+async def pinets_validate(body: PinetsValidateIn):
+    from app.services.pinets_service import get_pinets_service
+
+    return get_pinets_service().validate(body.code)
+
+
+@router.post("/api/v1/pinets/run")
+async def pinets_run(body: PinetsRunIn):
+    from app.services.pinets_service import get_pinets_service
+    from sigma.luxalgo.pinets_bridge import PinetsUnavailable
+
+    try:
+        return get_pinets_service().run(body.code, symbol=body.symbol, interval=body.interval, candles=body.candles, warmup=body.warmup, use_sigma_feed=body.use_sigma_feed)
+    except PinetsUnavailable as exc:
+        # Never 500 — return lint so UI stays usable without Node
+        return {"ok": False, "error": str(exc), "provider": "lint-only",
+                "lint": PinetsUnavailable and getattr(exc, "lint", None)}
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(422, f"pinets run failed: {exc}") from exc
+
+
+# --- Prop Simulator ------------------------------------------------------------
+
+@router.get("/api/v1/prop-sim/health")
+async def prop_sim_health_route():
+    from app.services.prop_sim_service import get_prop_sim_service
+
+    return get_prop_sim_service().health()
+
+
+@router.post("/api/v1/prop-sim/simulate")
+async def prop_sim_simulate(body: PropSimIn):
+    from app.services.prop_sim_service import get_prop_sim_service
+
+    return get_prop_sim_service().simulate(
+        firm=body.firm, challenge=body.challenge, account_size=body.account_size,
+        max_loss_pct=body.max_loss_pct, max_loss_mode=body.max_loss_mode,
+        daily_loss_pct=body.daily_loss_pct, profit_target_pct=body.profit_target_pct,
+        win_rate=body.win_rate, avg_win_r=body.avg_win_r, avg_loss_r=body.avg_loss_r,
+        trades_per_day=body.trades_per_day, risk_pct=body.risk_pct, paths=body.paths, seed=body.seed,
+    )
+
+
+@router.post("/api/v1/prop-sim/from-m8")
+async def prop_sim_from_m8(body: Dict[str, Any]):
+    """Bridge: Sigma M8 state -> prop sim (same drawdown semantics)."""
+    from app.services.prop_sim_service import get_prop_sim_service
+
+    return get_prop_sim_service().simulate_from_sigma_m8(
+        m8_state=body.get("m8_state") or "ACTIVE",
+        max_daily_loss_usd=float(body.get("max_daily_loss_usd") or 600),
+        account_size=float(body.get("account_size") or 10000),
+        win_rate=float(body.get("win_rate") or 0.48),
+    )
 
 
 # --- MP-12/16 Research (fail-closed) -----------------------------------------

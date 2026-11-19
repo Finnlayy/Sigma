@@ -127,6 +127,10 @@ class SigmaConfig:
     telegram_chat_id: str = ""
     mcp_tool_count: int = 149
 
+    # --- LuxAlgo MCP (Sigma×LuxAlgo synthesis) -------------------------------------
+    luxalgo_mcp_url: str = "https://mcp.luxalgo.com/mcp"
+    luxalgo_mcp_token: str = ""  # optional API token for prop-firm / premium
+
     # --- TradingView MCP (CSV seam) ---------------------------------------------------
     tv_mcp_url: str = "fake"  # set SIGMA_TV_MCP_URL for live; 'fake' for sandbox/tests
     tv_mcp_timeout_s: float = 120.0
@@ -140,6 +144,25 @@ class SigmaConfig:
     ga_dsr_gate: float = 0.95
     ga_cadence_min: float = 3.0
     ga_cadence_max: float = 6.0
+
+    # --- OHLC Providers (alle default AKTIV) ---------------------------------------
+    ohlc_all_enabled: bool = True
+    binance_enabled: bool = True
+    mexc_enabled: bool = True
+    hyperliquid_enabled: bool = True
+    yahoo_enabled: bool = True
+    msn_enabled: bool = True
+    cmc_enabled: bool = True
+    ccxt_enabled: bool = True
+    tv_scraper_enabled: bool = True
+    # Override URLs (optional)
+    binance_base_url: str = "https://api.binance.com"
+    mexc_base_url: str = "https://api.mexc.com"
+    hyperliquid_base_url: str = "https://api.hyperliquid.xyz"
+    yahoo_base_url: str = "https://query1.finance.yahoo.com"
+    msn_base_url: str = "https://assets.msn.com"
+    cmc_base_url: str = "https://pro-api.coinmarketcap.com"
+    cmc_api_key: str = ""
 
     # --- Runtime ---------------------------------------------------------------------
     api_host: str = "0.0.0.0"
@@ -280,6 +303,8 @@ class SigmaConfig:
             self.log_level = _env_first("SIGMA_LOG_LEVEL", "ALPHA_LOG_LEVEL", default=self.log_level)
             self.telegram_bot_token = _env("TELEGRAM_BOT_TOKEN", self.telegram_bot_token)
             self.telegram_chat_id = _env("TELEGRAM_CHAT_ID", self.telegram_chat_id)
+            self.luxalgo_mcp_url = _env_first("SIGMA_LUXALGO_MCP_URL", "LUXALGO_MCP_URL", default=self.luxalgo_mcp_url)
+            self.luxalgo_mcp_token = _env_first("SIGMA_LUXALGO_TOKEN", "LUXALGO_API_TOKEN", default=self.luxalgo_mcp_token)
             self.tv_mcp_url = _env("SIGMA_TV_MCP_URL", self.tv_mcp_url)
             self.tv_mcp_timeout_s = _env_float("SIGMA_TV_MCP_TIMEOUT_S", self.tv_mcp_timeout_s)
             self.tv_mcp_concurrency = _env_int("SIGMA_TV_MCP_CONCURRENCY", self.tv_mcp_concurrency)
@@ -319,6 +344,27 @@ class SigmaConfig:
                 "SIGMA_FLYWHEEL_SPOT_EXECUTION",
                 self.flywheel_spot_execution_enabled,
             )
+            # OHLC Provider Toggles — alle default 1 (aktiv)
+            self.ohlc_all_enabled = _env_bool("SIGMA_OHLC_ALL_ENABLED", self.ohlc_all_enabled)
+            self.binance_enabled = _env_bool("SIGMA_BINANCE_ENABLED", self.binance_enabled)
+            self.mexc_enabled = _env_bool("SIGMA_MEXC_ENABLED", _env_bool("SIGMA_MEXT_ENABLED", self.mexc_enabled))
+            self.hyperliquid_enabled = _env_bool("SIGMA_HYPERLIQUID_ENABLED", self.hyperliquid_enabled)
+            self.yahoo_enabled = _env_bool("SIGMA_YAHOO_ENABLED", _env_bool("SIGMA_YAHOO_FINANCE_ENABLED", self.yahoo_enabled))
+            self.msn_enabled = _env_bool("SIGMA_MSN_ENABLED", _env_bool("SIGMA_MSN_FINANCE_ENABLED", self.msn_enabled))
+            self.cmc_enabled = _env_bool("SIGMA_CMC_ENABLED", _env_bool("SIGMA_COINMARKETCAP_ENABLED", _env_bool("SIGMA_COINMARKETBASE_ENABLED", _env_bool("SIGMA_COINBASE_ENABLED", self.cmc_enabled))))
+            self.ccxt_enabled = _env_bool("SIGMA_CCXT_ENABLED", _env_bool("SIGMA_CCXT_WS_ENABLED", self.ccxt_enabled))
+            self.tv_scraper_enabled = _env_bool("SIGMA_TV_SCRAPER_ENABLED", self.tv_scraper_enabled)
+            # Master-Schalter überschreibt individuelle 0->1 wenn explizit 1
+            if not self.ohlc_all_enabled:
+                self.binance_enabled = self.mexc_enabled = self.hyperliquid_enabled = self.yahoo_enabled = self.msn_enabled = self.cmc_enabled = self.ccxt_enabled = self.tv_scraper_enabled = False
+            # URLs
+            self.binance_base_url = _env("SIGMA_BINANCE_BASE_URL", self.binance_base_url)
+            self.mexc_base_url = _env("SIGMA_MEXC_BASE_URL", self.mexc_base_url)
+            self.hyperliquid_base_url = _env("SIGMA_HYPERLIQUID_BASE_URL", self.hyperliquid_base_url)
+            self.yahoo_base_url = _env("SIGMA_YAHOO_BASE_URL", self.yahoo_base_url)
+            self.msn_base_url = _env("SIGMA_MSN_BASE_URL", self.msn_base_url)
+            self.cmc_base_url = _env("SIGMA_CMC_BASE_URL", self.cmc_base_url)
+            self.cmc_api_key = _env_first("SIGMA_CMC_API_KEY", "CMC_API_KEY", "COINMARKETCAP_API_KEY", default=self.cmc_api_key)
             # §17.4: Playwright bleibt serialisiert — Env darf das nicht aufweichen
             self.tv_max_concurrency = max(1, min(self.tv_max_concurrency, bp.TV_MAX_CONCURRENCY))
 

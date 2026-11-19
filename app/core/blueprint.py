@@ -436,7 +436,23 @@ SCRAPER_TIMEFRAMES: Tuple[str, ...] = (
     "1m", "3m", "5m", "10m", "15m", "30m", "1h", "2h", "4h", "1d", "1w",
 )
 
-MARKET_SOURCES: Tuple[str, ...] = ("synthetic", "tv_scraper", "ccxt_ws")
+MARKET_SOURCES: Tuple[str, ...] = (
+    "synthetic",
+    "tv_scraper",
+    "ccxt_ws",
+    "binance",
+    "mexc",
+    "mext",
+    "ccxt",
+    "coinmarketcap",
+    "coinmarketbase",
+    "coinbase",
+    "hyperliquid",
+    "yahoo",
+    "yahoo_finance",
+    "msn",
+    "msn_finance",
+)
 MARKET_SOURCE_PROD = "tv_scraper"
 
 # =============================================================================
@@ -716,13 +732,34 @@ ENV_MATRIX: Mapping[str, str] = MappingProxyType({
     "SIGMA_TV_SCRAPER_URL": "Scraper Sidecar (default http://127.0.0.1:8001)",
     "SIGMA_TV_STORAGE_STATE": "Playwright storage state JSON",
     "SIGMA_TV_EXPORT_DIR": "CSV-Exportverzeichnis",
-    "SIGMA_MARKET_SOURCE": "synthetic|tv_scraper|ccxt_ws",
+    "SIGMA_MARKET_SOURCE": "synthetic|tv_scraper|ccxt_ws|all (default: tv_scraper)",
     "SIGMA_LIVE_TRADING": "0|1 — Kraken CLI scharf schalten",
     "SIGMA_ONNX_MODEL_PATH": "Regime/Confidence Modell",
     "SIGMA_WEBHOOK_SECRET": "Shared Secret fuer Pine Alerts",
     "SIGMA_SELECTORS_PATH": "Lokale selectors.yaml",
     "SIGMA_SELECTORS_REMOTE_URL": "Remote Self-Heal Quelle",
     "SIGMA_SELECTORS_SHA256": "Optionale Integritaetspruefung",
+    "SIGMA_OHLC_ALL_ENABLED": "Master-Schalter: 1=alle OHLC Provider aktiv (default 1), 0=alle aus",
+    "SIGMA_BINANCE_ENABLED": "Binance OHLC aktiv (default 1)",
+    "SIGMA_MEXC_ENABLED": "MEXC/mext OHLC aktiv (default 1) — alias SIGMA_MEXT_ENABLED",
+    "SIGMA_HYPERLIQUID_ENABLED": "Hyperliquid OHLC aktiv (default 1)",
+    "SIGMA_CCXT_ENABLED": "CCXT Unified aktiv (default 1) — braucht pip install ccxt, fallback via HTTP",
+    "SIGMA_COINMARKETCAP_ENABLED": "CoinMarketCap/Coinbase/CoinGecko OHLC aktiv (default 1) — SIGMA_CMC_API_KEY optional",
+    "SIGMA_CMC_API_KEY": "CoinMarketCap Pro API Key (optional, fallback auf Coinbase/CoinGecko)",
+    "SIGMA_COINBASE_ENABLED": "Alias für SIGMA_CMC_ENABLED",
+    "SIGMA_YAHOO_ENABLED": "Yahoo Finance OHLC aktiv (default 1)",
+    "SIGMA_MSN_ENABLED": "MSN Finance OHLC aktiv (default 1)",
+    "SIGMA_BINANCE_BASE_URL": "Binance REST override (default https://api.binance.com)",
+    "SIGMA_MEXC_BASE_URL": "MEXC REST override (default https://api.mexc.com)",
+    "SIGMA_HYPERLIQUID_BASE_URL": "Hyperliquid REST override (default https://api.hyperliquid.xyz)",
+    "SIGMA_YAHOO_BASE_URL": "Yahoo Finance override (default https://query1.finance.yahoo.com)",
+    "SIGMA_MSN_BASE_URL": "MSN Finance override (default https://assets.msn.com)",
+    # LuxAlgo synthesis
+    "SIGMA_LUXALGO_MCP_URL": "LuxAlgo MCP endpoint (default https://mcp.luxalgo.com/mcp) — public, no key for charts",
+    "SIGMA_LUXALGO_TOKEN": "LuxAlgo API token (optional, for prop/payment tools)",
+    "LUXALGO_MCP_URL": "Alias SIGMA_LUXALGO_MCP_URL",
+    "LUXALGO_API_TOKEN": "Alias SIGMA_LUXALGO_TOKEN",
+    "SIGMA_CMC_BASE_URL": "CoinMarketCap override (default https://pro-api.coinmarketcap.com)",
     "TELEGRAM_BOT_TOKEN": "Telegram Operator",
     "TELEGRAM_CHAT_ID": "Whitelist Chat",
 })

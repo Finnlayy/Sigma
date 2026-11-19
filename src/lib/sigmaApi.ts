@@ -264,12 +264,32 @@ export interface Candle {
 }
 
 /** Herkunft der Loop-C-Daten: echtes Sidecar, abgelaufener Cache oder Offline-Fallback. */
+export type FeedSource =
+  | "tv_scraper"
+  | "cache_stale"
+  | "synthetic"
+  | "unknown"
+  | "binance"
+  | "mexc"
+  | "mext"
+  | "ccxt"
+  | "coinmarketcap"
+  | "coinmarketbase"
+  | "coinbase"
+  | "hyperliquid"
+  | "yahoo"
+  | "yahoo_finance"
+  | "msn"
+  | "msn_finance";
+
 export interface FeedMeta {
-  source: "tv_scraper" | "cache_stale" | "synthetic" | "unknown";
+  source: FeedSource;
   degraded: boolean;
   cached: boolean;
   age_s?: number | null;
   upstream_error?: string | null;
+  exchange?: string | null;
+  via?: string | null;
 }
 
 export interface ScraperHealth {
@@ -534,10 +554,16 @@ export const sigmaApi = {
     ),
 
   // Market / Regime
-  ohlc: (symbol: string, interval: number, count = 300) =>
+  ohlc: (symbol: string, interval: number, count = 300, source = "") =>
     request<{ candles: Candle[]; feed?: FeedMeta }>(
-      `/api/v1/market/ohlc?symbol=${encodeURIComponent(symbol)}&interval=${interval}&count=${count}`,
+      `/api/v1/market/ohlc?symbol=${encodeURIComponent(symbol)}&interval=${interval}&count=${count}${source ? `&source=${encodeURIComponent(source)}` : ""}`,
     ),
+  marketSources: () =>
+    request<{
+      sources: Array<{ name: string; display_name: string; available: boolean; requires_api_key: boolean; base_url?: string }>;
+      count: number;
+      default: string;
+    }>("/api/v1/market/sources"),
   /** Fallback: TV-CSV/Store-Kerzen aus dem Core, falls der Scraper (:8001) schläft. */
   ohlcFallback: async (
     symbol: string,
@@ -724,6 +750,21 @@ export const sigmaApi = {
   clearDiagnostics: () => post<any>("/api/v1/diagnostics/clear", {}),
   diagnosticsExportUrl: () => "/api/v1/diagnostics/export",
 
+  // LuxAlgo × Sigma Synthesis (Pine v6 + Prop Sim)
+  luxalgoHealth: () => request<any>("/api/v1/luxalgo/health"),
+  luxalgoTools: () => request<any>("/api/v1/luxalgo/tools"),
+  luxalgoLibrarySearch: (query: string, limit = 10) =>
+    request<any>(`/api/v1/luxalgo/library/search?query=${encodeURIComponent(query)}&limit=${limit}`),
+  luxalgoLibraryConcept: (slug: string) => request<any>(`/api/v1/luxalgo/library/concept/${encodeURIComponent(slug)}`),
+  luxalgoLibraryIndicator: (slug: string) => request<any>(`/api/v1/luxalgo/library/indicator/${encodeURIComponent(slug)}`),
+  pinetsHealth: () => request<any>("/api/v1/pinets/health"),
+  pinetsValidate: (code: string) => post<any>("/api/v1/pinets/validate", { code }),
+  pinetsRun: (body: { code: string; symbol?: string; interval?: number; candles?: number; warmup?: number }) =>
+    post<any>("/api/v1/pinets/run", body),
+  propSimHealth: () => request<any>("/api/v1/prop-sim/health"),
+  propSimSimulate: (body: Record<string, unknown>) => post<any>("/api/v1/prop-sim/simulate", body),
+  propSimFromM8: (body: Record<string, unknown>) => post<any>("/api/v1/prop-sim/from-m8", body),
+
   // §32 Kraken Paper Lab
   paperLab: (limit = 50) => request<any>(`/api/v1/paper-lab?limit=${limit}`),
   paperLabStrategy: (strategyId: string) =>
@@ -822,13 +863,15 @@ export function m8Color(state: string): string {
 // =============================================================================
 
 export interface SigmaFeedMeta {
-  source: "tv_scraper" | "cache_stale" | "synthetic" | "unknown";
+  source: FeedSource;
   available: boolean;
   degraded: boolean;
   cached?: boolean;
   age_s?: number | null;
   upstream_error?: string | null;
   error?: string | null;
+  exchange?: string | null;
+  via?: string | null;
 }
 
 export interface SigmaPanelBase {
