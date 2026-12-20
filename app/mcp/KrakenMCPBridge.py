@@ -95,6 +95,13 @@ class KrakenMCPBridge:
             if self.passkey_engine is not None:
                 ok = self.passkey_engine.validate_settings_token(settings_token) is not None
             if not ok:
+                # Kronos Agent OS: Service-Token als Maschinen-Operator-Credential.
+                import os as _os
+
+                from app.kronos.config import TOKEN_ENV, is_valid_token
+
+                ok = is_valid_token(settings_token, _os.environ.get(TOKEN_ENV, ""))
+            if not ok:
                 return {
                     "ok": False,
                     "intercepted": True,

@@ -1,0 +1,15 @@
+# Adapt this static MCP server entry to the schema used by your Kronos version.
+# The cwd is intentionally the Sigma repo root; stdout is reserved for MCP JSON-RPC.
+mcp_servers:
+  sigma:
+    transport: stdio
+    command: /absolute/path/to/Sigma/.venv/bin/python
+    args:
+      - -m
+      - app.mcp.sigma_mcp_server
+    cwd: /absolute/path/to/Sigma
+    env:
+      SIGMA_API_URL: http://127.0.0.1:8000
+      SIGMA_KRONOS_TOKEN: ${SIGMA_KRONOS_TOKEN}
+      SIGMA_KRONOS_AUDIT_PATH: /absolute/path/to/private/sigma-kronos-audit.jsonl
+      SIGMA_KRONOS_TIMEOUT_S: "120"
