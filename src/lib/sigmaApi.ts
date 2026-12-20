@@ -534,9 +534,15 @@ export const sigmaApi = {
     ),
 
   // Market / Regime
-  ohlc: (symbol: string, interval: number, count = 300) =>
+  pionexSymbols: () =>
+    request<{ count: number; symbols: Array<{ symbol: string; display: string; base: string; quote: string; exchange: string }> }>(
+      "/api/v1/market/pionex-symbols",
+      undefined,
+      12000,
+    ),
+  ohlc: (symbol: string, interval: number, count = 300, exchange = "KRAKEN") =>
     request<{ candles: Candle[]; feed?: FeedMeta }>(
-      `/api/v1/market/ohlc?symbol=${encodeURIComponent(symbol)}&interval=${interval}&count=${count}`,
+      `/api/v1/market/ohlc?symbol=${encodeURIComponent(symbol)}&interval=${interval}&count=${count}&exchange=${encodeURIComponent(exchange)}`,
     ),
   /** Fallback: TV-CSV/Store-Kerzen aus dem Core, falls der Scraper (:8001) schläft. */
   ohlcFallback: async (
@@ -676,10 +682,10 @@ export const sigmaApi = {
     return `${proto}//${window.location.host}/api/v1/llm/stream`;
   },
   /** LWC guide §6 — visualization-plane candle / execution stream. */
-  marketFeedUrl: (symbol: string, interval = 15) => {
+  marketFeedUrl: (symbol: string, interval = 15, exchange = "KRAKEN") => {
     const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
     const sym = encodeURIComponent(symbol);
-    return `${proto}//${window.location.host}/ws/market-feed/${sym}?interval=${interval}`;
+    return `${proto}//${window.location.host}/ws/market-feed/${sym}?interval=${interval}&exchange=${encodeURIComponent(exchange)}`;
   },
   fromTemplate: (template: string, name?: string) =>
     post<any>("/api/strategies/from-template", { template, name }),

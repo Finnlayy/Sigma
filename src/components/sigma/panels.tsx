@@ -1,4 +1,5 @@
 import DesktopServicesPanel from "./DesktopServicesPanel";
+import M8StateEnginePanel from "../quant/M8StateEnginePanel";
 import { z } from "zod";
 /**
  * =========================================================
@@ -567,6 +568,9 @@ const SIGMA_OVERLAY_EVENT = "sigma:chart-overlays";
 
 export function MarketChart() {
   const [symbol, setSymbol] = useState("BTC/USD");
+  const [exchange, setExchange] = useState("KRAKEN");
+  const [pionexSymbols, setPionexSymbols] = useState<Array<{ symbol: string; display: string }>>([]);
+  const [universeError, setUniverseError] = useState("");
   const [interval, setIntervalMin] = useState(15);
   const [candles, setCandles] = useState<Candle[]>([]);
   const [markers, setMarkers] = useState<ChartMarker[]>([]);
@@ -591,18 +595,32 @@ export function MarketChart() {
   );
 
   const load = useCallback(async () => {
-    const primary = await sigmaApi.ohlc(symbol, interval, 300);
-    const out = primary ?? (await sigmaApi.ohlcFallback(symbol, interval, 300));
+    const primary = await sigmaApi.ohlc(symbol, interval, 300, exchange);
+    const out = primary ?? (exchange === "KRAKEN" ? await sigmaApi.ohlcFallback(symbol, interval, 300) : null);
     setFeed(primary?.feed ?? null);
     if (out?.candles?.length) {
       setCandles(out.candles);
       setError("");
-    } else setError("no candles — start the sidecar: bin/sigma-scraper");
-  }, [symbol, interval]);
+    } else setError(`no ${exchange} candles — check the market-data sidecar`);
+  }, [symbol, exchange, interval]);
 
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    let active = true;
+    void sigmaApi.pionexSymbols().then((result) => {
+      if (!active) return;
+      if (result?.symbols?.length) {
+        setPionexSymbols(result.symbols);
+        setUniverseError("");
+      } else {
+        setUniverseError("Pionex universe unavailable");
+      }
+    });
+    return () => { active = false; };
+  }, []);
 
   // External hint from MarketGeometry „Zonen im Chart einblenden“
   useEffect(() => {
@@ -769,7 +787,7 @@ export function MarketChart() {
     const connect = () => {
       if (closed) return;
       try {
-        ws = new WebSocket(sigmaApi.marketFeedUrl(symbol, interval));
+        ws = new WebSocket(sigmaApi.marketFeedUrl(symbol, interval, exchange));
         ws.onopen = () => {
           setStreamStatus("live");
           retryCount = 0;
@@ -810,7 +828,19 @@ export function MarketChart() {
                 setPriceLines(msg.data.price_lines);
               return;
             }
-            const c = msg.data?.candle;
+            const frame = msg as typeof msg & {
+              type?: string;
+              candles?: Candle[];
+            };
+            if (frame.type === "init" && Array.isArray(frame.candles)) {
+              setCandles(frame.candles);
+              if (frame.feed) setFeed(frame.feed as FeedMeta);
+              return;
+            }
+            const streamed = Array.isArray(frame.candles)
+              ? frame.candles[frame.candles.length - 1]
+              : undefined;
+            const c = msg.data?.candle ?? streamed;
             if (
               !c ||
               typeof c.ts !== "number" ||
@@ -848,7 +878,7 @@ export function MarketChart() {
       }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [symbol, interval]);
+  }, [symbol, exchange, interval]);
 
   const toggle = (key: keyof OverlayFlags) => {
     setOverlays((prev) => ({ ...prev, [key]: !prev[key] }));
@@ -871,13 +901,28 @@ export function MarketChart() {
         <>
           <FeedBadge feed={feed} />
           <select
-            value={symbol}
-            onChange={(e) => setSymbol(e.target.value)}
-            className="rounded border border-zinc-700 bg-zinc-900 px-1 py-0.5 text-[10px]"
+            aria-label="Market symbol"
+            value={`${exchange}|${symbol}`}
+            onChange={(e) => {
+              const [venue, selected] = e.target.value.split("|", 2);
+              setExchange(venue);
+              setSymbol(selected);
+            }}
+            title={universeError || `Pionex symbols: ${pionexSymbols.length}`}
+            className="max-w-40 rounded border border-zinc-700 bg-zinc-900 px-1 py-0.5 text-[10px]"
           >
-            {["BTC/USD", "ETH/USD", "XRP/USD", "SOL/USD"].map((s) => (
-              <option key={s}>{s}</option>
-            ))}
+            <optgroup label="Kraken">
+              {["BTC/USD", "ETH/USD", "XRP/USD", "SOL/USD"].map((s) => (
+                <option key={`KRAKEN|${s}`} value={`KRAKEN|${s}`}>{s}</option>
+              ))}
+            </optgroup>
+            <optgroup label={`Pionex spot (${pionexSymbols.length || "…"})`}>
+              {pionexSymbols.map((item) => (
+                <option key={item.symbol} value={`PIONEX|${item.symbol.replace("_", "/")}`}>
+                  {item.display}
+                </option>
+              ))}
+            </optgroup>
           </select>
           <select
             value={interval}
@@ -2523,6 +2568,9 @@ export function RegimePanel() {
 export function ExecutionRiskPanel() {
   return <ExecutionRiskPanelImpl />;
 }
+export function M8StateEnginePanel_() {
+  return <M8StateEnginePanel />;
+}
 export function AcademyRegistryPanel() {
   return <AcademyRegistryPanelImpl />;
 }
@@ -2601,6 +2649,7 @@ export const PANEL_REGISTRY: Record<string, React.ComponentType> = {
   SystemHealthPanel,
   RegimePanel,
   ExecutionRiskPanel,
+  M8StateEnginePanel_,
   AcademyRegistryPanel,
   SettingsPanel,
   QuantumRegimePanel_,
@@ -2652,6 +2701,7 @@ export const PANEL_TITLES: Record<string, string> = {
   SystemHealthPanel: "System Health",
   RegimePanel: "Regimes",
   ExecutionRiskPanel: "Execution Risk",
+  M8StateEnginePanel_: "M8 State Engine",
   AcademyRegistryPanel: "Academy Registry",
   SettingsPanel: "Settings",
   QuantumRegimePanel_: "Quantum Regime",

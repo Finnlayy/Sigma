@@ -184,10 +184,13 @@ const PRESET_LAYOUTS: Record<
   QUANT: {
     type: "row",
     children: [
-      set(40, ["SystemHealthPanel"]),
-      row(60, [
-        set(50, ["RegimePanel"]),
-        set(50, ["ExecutionRiskPanel", "AcademyRegistryPanel"]),
+      set(35, ["SystemHealthPanel"]),
+      row(65, [
+        set(35, ["RegimePanel"]),
+        row(65, [
+          set(50, ["ExecutionRiskPanel", "AcademyRegistryPanel"]),
+          set(50, ["M8StateEnginePanel_"]),
+        ]),
       ]),
     ],
   },

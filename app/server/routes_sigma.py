@@ -838,15 +838,32 @@ async def tv_session_login():
 # Loop C — Scraper / Regime
 # =============================================================================
 
+@router.get("/api/v1/market/pionex-symbols")
+async def market_pionex_symbols():
+    """Public Pionex spot-market directory for chart market-data selection."""
+    from app.market.pionex import list_pionex_symbols
+
+    try:
+        symbols = await asyncio.to_thread(list_pionex_symbols)
+    except Exception as exc:
+        raise HTTPException(503, f"Pionex symbol directory unavailable: {type(exc).__name__}") from exc
+    return {"exchange": "PIONEX", "count": len(symbols), "symbols": symbols}
+
+
 @router.get("/api/v1/market/ohlc")
-async def market_ohlc(symbol: str = "BTC/USD", interval: int = 15, count: int = 300):
+async def market_ohlc(symbol: str = "BTC/USD", interval: int = 15, count: int = 300,
+                     exchange: str = "KRAKEN"):
     client = get_scraper_client()
     try:
-        candles, meta = client.fetch_ohlc_with_meta(symbol, interval, count)
+        if exchange.strip().upper() == "PIONEX":
+            ticker = symbol.strip().upper().replace("/", "_")
+            candles, meta = client.fetch_ticker_ohlc("PIONEX", ticker, interval, count)
+        else:
+            candles, meta = client.fetch_ohlc_with_meta(symbol, interval, count, exchange=exchange)
     except ScraperUnavailable as exc:
         raise HTTPException(503, f"scraper unavailable: {exc}") from exc
-    return {"symbol": symbol, "interval": interval, "candles": candles,
-            "count": len(candles), "feed": meta}
+    return {"symbol": symbol, "exchange": exchange.upper(), "interval": interval,
+            "candles": candles, "count": len(candles), "feed": meta}
 
 
 @router.get("/api/v1/market/indicators")
@@ -1120,7 +1137,8 @@ async def llm_pine_patch(body: Dict[str, Any]):
 
 @router.websocket(bp.MARKET_FEED_WS_ROUTE)
 @router.websocket("/ws/market-feed/{symbol:path}")
-async def market_feed_ws(websocket: WebSocket, symbol: str, interval: int = 15):
+async def market_feed_ws(websocket: WebSocket, symbol: str, interval: int = 15,
+                         exchange: str = "KRAKEN"):
     """LWC guide visualization plane - streams candles + live executions.
 
     Redis channels:
@@ -1134,13 +1152,23 @@ async def market_feed_ws(websocket: WebSocket, symbol: str, interval: int = 15):
     loop = asyncio.get_running_loop()
     _ = loop
     client = get_scraper_client()
-    candle_channel = f"market:candles:{symbol}"
+    venue = exchange.strip().upper()
+    ticker = symbol.strip().upper().replace("/", "_") if venue == "PIONEX" else symbol
+    candle_channel = f"market:candles:{venue}:{ticker}" if venue != "KRAKEN" else f"market:candles:{symbol}"
     exec_channel = "alpha:executions:live"
+    async def fetch_chart_ohlc(limit: int):
+        if venue == "PIONEX":
+            return await asyncio.to_thread(client.fetch_ticker_ohlc, venue, ticker, interval, limit)
+        if venue == "KRAKEN":
+            return await asyncio.to_thread(client.fetch_ohlc_with_meta, symbol, interval, limit)
+        return await asyncio.to_thread(client.fetch_ohlc_with_meta, symbol, interval, limit,
+                                       exchange=venue)
     try:
-        candles, meta = await asyncio.to_thread(client.fetch_ohlc_with_meta, symbol, interval, 300)
+        candles, meta = await fetch_chart_ohlc(300)
         await websocket.send_text(_json.dumps({
             "type": "init",
             "symbol": symbol,
+            "exchange": venue,
             "interval": interval,
             "candles": candles,
             "feed": meta,
@@ -1164,11 +1192,16 @@ async def market_feed_ws(websocket: WebSocket, symbol: str, interval: int = 15):
     watcher = asyncio.create_task(watch_disconnect())
     pubsub = None
     try:
-        from app.core.redis_client import get_redis
-        redis = await get_redis(load_config())
-        if redis is not None:
-            pubsub = redis.pubsub()
-            await pubsub.subscribe(candle_channel, exec_channel)
+        # Pionex chart candles are fetched directly from the configured
+        # TradingView scraper; the ingestion worker does not publish Pionex
+        # Redis channels. Keep this stream on the polling path even if Redis
+        # is available, rather than subscribing to a channel nobody writes.
+        if venue == "KRAKEN":
+            from app.core.redis_client import get_redis
+            redis = await get_redis(load_config())
+            if redis is not None:
+                pubsub = redis.pubsub()
+                await pubsub.subscribe(candle_channel, exec_channel)
     except Exception:
         pubsub = None
 
@@ -1202,7 +1235,7 @@ async def market_feed_ws(websocket: WebSocket, symbol: str, interval: int = 15):
             else:
                 await asyncio.sleep(5.0)
                 try:
-                    candles, meta = await asyncio.to_thread(client.fetch_ohlc_with_meta, symbol, interval, 100)
+                    candles, meta = await fetch_chart_ohlc(100)
                     await websocket.send_text(_json.dumps({
                         "type": "candles",
                         "symbol": symbol,
@@ -1726,6 +1759,12 @@ class ScorecardSlotsPut(BaseModel):
 
 def _require_operator(request: Request, token: Optional[str]) -> None:
     if _OPERATOR_AUTH_OVERRIDE is not None and _OPERATOR_AUTH_OVERRIDE(request):
+        return
+    # Kronos Agent OS: der Service-Token ist ein Maschinen-Operator-Credential
+    # (der Agent kann keine WebAuthn-Zeremonie ausfuehren). Fail-closed ohne Token.
+    from app.kronos.config import TOKEN_ENV, is_valid_token
+
+    if is_valid_token(token, os.environ.get(TOKEN_ENV, "")):
         return
     from app.server.main import state
 

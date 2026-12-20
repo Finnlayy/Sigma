@@ -2752,6 +2752,11 @@ def _is_loopback(request: Request) -> bool:
 def _settings_unlocked(request: Request, token: Optional[str]) -> bool:
     if _is_loopback(request):
         return True
+    # Kronos Agent OS: Service-Token als Maschinen-Operator-Credential.
+    from app.kronos.config import TOKEN_ENV, is_valid_token
+
+    if is_valid_token(token, os.environ.get(TOKEN_ENV, "")):
+        return True
     return state.passkey.validate_settings_token(token) is not None
 
 
@@ -2963,6 +2968,9 @@ app.include_router(sigma_router)   # Blueprint L4: Loop A-E Routen (§7)
 
 from app.server.routes_logs import router as logs_router  # §37
 app.include_router(logs_router)    # Live Process & AI Log Console
+
+from app.server.routes_kronos import router as kronos_router  # Kronos Agent OS
+app.include_router(kronos_router)  # REST-Control-Plane (MCP-stdio ist primaer)
 
 
 # =====================================================================

@@ -127,6 +127,13 @@ class SigmaConfig:
     telegram_chat_id: str = ""
     mcp_tool_count: int = 149
 
+    # --- Kronos Agent OS Control Plane (app/kronos) -----------------------------------
+    # Maschinen-Operator-Credential fuer den externen Agenten (kein WebAuthn).
+    # Leer = Control-Plane deaktiviert (fail-closed). Siehe docs/KRONOS-INTEGRATION.md.
+    kronos_token: str = ""
+    kronos_audit_path: str = ""
+    sigma_api_url: str = "http://127.0.0.1:8000"
+
     # --- TradingView MCP (CSV seam) ---------------------------------------------------
     tv_mcp_url: str = "fake"  # set SIGMA_TV_MCP_URL for live; 'fake' for sandbox/tests
     tv_mcp_timeout_s: float = 120.0
@@ -280,6 +287,9 @@ class SigmaConfig:
             self.log_level = _env_first("SIGMA_LOG_LEVEL", "ALPHA_LOG_LEVEL", default=self.log_level)
             self.telegram_bot_token = _env("TELEGRAM_BOT_TOKEN", self.telegram_bot_token)
             self.telegram_chat_id = _env("TELEGRAM_CHAT_ID", self.telegram_chat_id)
+            self.kronos_token = _env("SIGMA_KRONOS_TOKEN", self.kronos_token)
+            self.kronos_audit_path = _env("SIGMA_KRONOS_AUDIT_PATH", self.kronos_audit_path)
+            self.sigma_api_url = _env("SIGMA_API_URL", self.sigma_api_url)
             self.tv_mcp_url = _env("SIGMA_TV_MCP_URL", self.tv_mcp_url)
             self.tv_mcp_timeout_s = _env_float("SIGMA_TV_MCP_TIMEOUT_S", self.tv_mcp_timeout_s)
             self.tv_mcp_concurrency = _env_int("SIGMA_TV_MCP_CONCURRENCY", self.tv_mcp_concurrency)

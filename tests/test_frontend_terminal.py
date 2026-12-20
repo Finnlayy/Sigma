@@ -92,6 +92,23 @@ def test_terminal_is_wired_into_app_navigation():
     assert "nav-tab-" not in src
 
 
+def test_m8_state_engine_has_its_own_quant_tab():
+    panels = _read(PANELS_TSX)
+    registry = panels.split("PANEL_REGISTRY", 1)[1].split("};", 1)[0]
+    titles = panels.split("PANEL_TITLES", 1)[1].split("};", 1)[0]
+    panel = _read(os.path.join(ROOT, "src", "components", "quant", "M8StateEnginePanel.tsx"))
+    terminal = _read(TERMINAL_TSX)
+    assert "export function M8StateEnginePanel_()" in panels
+    assert "  M8StateEnginePanel_,\n" in registry
+    assert 'M8StateEnginePanel_: "M8 State Engine"' in titles
+    assert 'set(50, ["M8StateEnginePanel_"])' in terminal
+    for state in ("ACTIVE", "THROTTLED", "QUARANTINED", "RETIRED"):
+        assert state in panel
+    assert '"/api/m8/states"' in panel
+    assert '"/api/m8/vault"' in panel
+    assert '"/api/m8/autopsies?limit=120"' in panel
+
+
 def test_api_client_targets_blueprint_routes():
     src = _read(API_TS)
     # a representative slice of §7 must be reachable from the UI
