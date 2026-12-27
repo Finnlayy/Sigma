@@ -1,10 +1,8 @@
 """
-=========================================================
-Datei:      app/mcp/KrakenMCPBridge.py (v1.6.2)
+==================================================Datei:      app/mcp/KrakenMCPBridge.py (v1.6.2)
 Zweck:      Verdrahtung & LLM Passkey Intercept Gate für ~149 MCP Tools
 Knoten:     Jaune (Carrera-Engine)
-=========================================================
-Read-only Tools → Paper-Daten direkt.
+==================================================Read-only Tools → Paper-Daten direkt.
 Mutative Tools  → Passkey-Intercept (settingsToken) erforderlich.
 [MOCK-SEAM] Die Tool-Ausführung läuft gegen den Paper-Store; die echte
 Kraken-API-Anbindung (ccxt pro) wird im LAN-Produktionsbetrieb an
@@ -94,6 +92,13 @@ class KrakenMCPBridge:
             ok = False
             if self.passkey_engine is not None:
                 ok = self.passkey_engine.validate_settings_token(settings_token) is not None
+            if not ok:
+                # Kronos Agent OS: Service-Token als Maschinen-Operator-Credential.
+                import os as _os
+
+                from app.kronos.config import TOKEN_ENV, is_valid_token
+
+                ok = is_valid_token(settings_token, _os.environ.get(TOKEN_ENV, ""))
             if not ok:
                 return {
                     "ok": False,

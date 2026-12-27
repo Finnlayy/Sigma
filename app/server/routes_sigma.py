@@ -838,53 +838,32 @@ async def tv_session_login():
 # Loop C — Scraper / Regime
 # =============================================================================
 
+@router.get("/api/v1/market/pionex-symbols")
+async def market_pionex_symbols():
+    """Public Pionex spot-market directory for chart market-data selection."""
+    from app.market.pionex import list_pionex_symbols
+
+    try:
+        symbols = await asyncio.to_thread(list_pionex_symbols)
+    except Exception as exc:
+        raise HTTPException(503, f"Pionex symbol directory unavailable: {type(exc).__name__}") from exc
+    return {"exchange": "PIONEX", "count": len(symbols), "symbols": symbols}
+
+
 @router.get("/api/v1/market/ohlc")
-async def market_ohlc(symbol: str = "BTC/USD", interval: int = 15, count: int = 300, source: str = ""):
-    """
-    §6 Loop C OHLC — jetzt mit Multi-Provider-Support.
-    source= leer oder tv_scraper -> TradingView Sidecar (:8001) mit Fallback
-    source= binance|mexc|hyperliquid|coinmarketcap|yahoo|msn|ccxt -> direkter Provider
-    Wenn Sidecar fehlt, fällt der Endpoint automatisch auf Binance & Co zurück
-    (fail-closed nur wenn alle Provider fehlschlagen).
-    """
-    source = (source or "").strip().lower()
-    # Direct provider path (binance, mexc, ccxt, coinmarketcap, hyperliquid, yahoo, msn)
-    direct_sources = {"binance", "mexc", "mext", "ccxt", "ccxt_ws", "coinmarketcap", "coinmarketbase", "coinbase", "hyperliquid", "yahoo", "yahoo_finance", "msn", "msn_finance"}
-    if source in direct_sources:
-        try:
-            from app.ingestion.providers import fetch_ohlc as provider_fetch, ProviderUnavailable
-
-            # normalize aliases
-            alias_map = {"mext": "mexc", "coinmarketbase": "coinmarketcap", "coinbase": "coinmarketcap", "yahoo_finance": "yahoo", "msn_finance": "msn", "ccxt_ws": "ccxt"}
-            canonical = alias_map.get(source, source)
-            candles, meta = provider_fetch(symbol, interval, count, source=canonical, fallback=False)
-            return {"symbol": symbol, "interval": interval, "candles": candles, "count": len(candles), "feed": meta}
-        except Exception as exc:  # noqa: BLE001
-            raise HTTPException(503, f"provider {source} unavailable: {exc}") from exc
-
-    # Default path: try TradingView sidecar first
+async def market_ohlc(symbol: str = "BTC/USD", interval: int = 15, count: int = 300,
+                     exchange: str = "KRAKEN"):
     client = get_scraper_client()
     try:
-        candles, meta = client.fetch_ohlc_with_meta(symbol, interval, count)
-        return {"symbol": symbol, "interval": interval, "candles": candles, "count": len(candles), "feed": meta}
+        if exchange.strip().upper() == "PIONEX":
+            ticker = symbol.strip().upper().replace("/", "_")
+            candles, meta = client.fetch_ticker_ohlc("PIONEX", ticker, interval, count)
+        else:
+            candles, meta = client.fetch_ohlc_with_meta(symbol, interval, count, exchange=exchange)
     except ScraperUnavailable as exc:
-        # Fallback to open providers (Binance/MEXC/...) instead of 503
-        try:
-            from app.ingestion.providers import fetch_ohlc as provider_fetch
-
-            candles, meta = provider_fetch(symbol, interval, count, source=None, fallback=True)
-            return {"symbol": symbol, "interval": interval, "candles": candles, "count": len(candles), "feed": meta}
-        except Exception as fallback_exc:  # noqa: BLE001
-            raise HTTPException(503, f"scraper unavailable: {exc}; fallback failed: {fallback_exc}") from exc
-
-
-@router.get("/api/v1/market/sources")
-async def market_sources():
-    """Listet alle OHLC-Quellen + Live-Health (für Frontend Dropdown)."""
-    from app.ingestion.providers import list_sources as provider_list
-
-    sources = provider_list()
-    return {"sources": sources, "count": len(sources), "default": bp.MARKET_SOURCE_PROD}
+        raise HTTPException(503, f"scraper unavailable: {exc}") from exc
+    return {"symbol": symbol, "exchange": exchange.upper(), "interval": interval,
+            "candles": candles, "count": len(candles), "feed": meta}
 
 
 @router.get("/api/v1/market/indicators")
@@ -934,18 +913,11 @@ async def scraper_health():
     """Loop-C-Sidecar-Status inkl. Vendor-Import, Cache und Rate-Limit (§6)."""
     client = get_scraper_client()
     snapshot = client.health()
-    try:
-        from app.ingestion.providers import list_sources as provider_list
-
-        extra_sources = provider_list()
-    except Exception:
-        extra_sources = []
     return {
         "base_url": client.base_url,
         "endpoints": dict(bp.SCRAPER_ENDPOINTS),
         "market_sources": list(bp.MARKET_SOURCES),
         "market_source_prod": bp.MARKET_SOURCE_PROD,
-        "providers": extra_sources,
         **snapshot,
     }
 
@@ -1165,7 +1137,8 @@ async def llm_pine_patch(body: Dict[str, Any]):
 
 @router.websocket(bp.MARKET_FEED_WS_ROUTE)
 @router.websocket("/ws/market-feed/{symbol:path}")
-async def market_feed_ws(websocket: WebSocket, symbol: str, interval: int = 15):
+async def market_feed_ws(websocket: WebSocket, symbol: str, interval: int = 15,
+                         exchange: str = "KRAKEN"):
     """LWC guide visualization plane - streams candles + live executions.
 
     Redis channels:
@@ -1179,13 +1152,23 @@ async def market_feed_ws(websocket: WebSocket, symbol: str, interval: int = 15):
     loop = asyncio.get_running_loop()
     _ = loop
     client = get_scraper_client()
-    candle_channel = f"market:candles:{symbol}"
+    venue = exchange.strip().upper()
+    ticker = symbol.strip().upper().replace("/", "_") if venue == "PIONEX" else symbol
+    candle_channel = f"market:candles:{venue}:{ticker}" if venue != "KRAKEN" else f"market:candles:{symbol}"
     exec_channel = "alpha:executions:live"
+    async def fetch_chart_ohlc(limit: int):
+        if venue == "PIONEX":
+            return await asyncio.to_thread(client.fetch_ticker_ohlc, venue, ticker, interval, limit)
+        if venue == "KRAKEN":
+            return await asyncio.to_thread(client.fetch_ohlc_with_meta, symbol, interval, limit)
+        return await asyncio.to_thread(client.fetch_ohlc_with_meta, symbol, interval, limit,
+                                       exchange=venue)
     try:
-        candles, meta = await asyncio.to_thread(client.fetch_ohlc_with_meta, symbol, interval, 300)
+        candles, meta = await fetch_chart_ohlc(300)
         await websocket.send_text(_json.dumps({
             "type": "init",
             "symbol": symbol,
+            "exchange": venue,
             "interval": interval,
             "candles": candles,
             "feed": meta,
@@ -1209,11 +1192,16 @@ async def market_feed_ws(websocket: WebSocket, symbol: str, interval: int = 15):
     watcher = asyncio.create_task(watch_disconnect())
     pubsub = None
     try:
-        from app.core.redis_client import get_redis
-        redis = await get_redis(load_config())
-        if redis is not None:
-            pubsub = redis.pubsub()
-            await pubsub.subscribe(candle_channel, exec_channel)
+        # Pionex chart candles are fetched directly from the configured
+        # TradingView scraper; the ingestion worker does not publish Pionex
+        # Redis channels. Keep this stream on the polling path even if Redis
+        # is available, rather than subscribing to a channel nobody writes.
+        if venue == "KRAKEN":
+            from app.core.redis_client import get_redis
+            redis = await get_redis(load_config())
+            if redis is not None:
+                pubsub = redis.pubsub()
+                await pubsub.subscribe(candle_channel, exec_channel)
     except Exception:
         pubsub = None
 
@@ -1247,7 +1235,7 @@ async def market_feed_ws(websocket: WebSocket, symbol: str, interval: int = 15):
             else:
                 await asyncio.sleep(5.0)
                 try:
-                    candles, meta = await asyncio.to_thread(client.fetch_ohlc_with_meta, symbol, interval, 100)
+                    candles, meta = await fetch_chart_ohlc(100)
                     await websocket.send_text(_json.dumps({
                         "type": "candles",
                         "symbol": symbol,
@@ -1772,6 +1760,12 @@ class ScorecardSlotsPut(BaseModel):
 def _require_operator(request: Request, token: Optional[str]) -> None:
     if _OPERATOR_AUTH_OVERRIDE is not None and _OPERATOR_AUTH_OVERRIDE(request):
         return
+    # Kronos Agent OS: der Service-Token ist ein Maschinen-Operator-Credential
+    # (der Agent kann keine WebAuthn-Zeremonie ausfuehren). Fail-closed ohne Token.
+    from app.kronos.config import TOKEN_ENV, is_valid_token
+
+    if is_valid_token(token, os.environ.get(TOKEN_ENV, "")):
+        return
     from app.server.main import state
 
     if not token or state.passkey is None \
@@ -2130,7 +2124,6 @@ async def sigma_harden_pine(body: Dict[str, Any], request: Request,
 # =============================================================================
 # LuxAlgo × Sigma Synthesis — PineTS + PropSim + Library (no new infra)
 # =============================================================================
-
 class PinetsValidateIn(BaseModel):
     code: str = Field(min_length=1)
 

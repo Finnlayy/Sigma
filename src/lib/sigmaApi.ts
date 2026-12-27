@@ -264,32 +264,12 @@ export interface Candle {
 }
 
 /** Herkunft der Loop-C-Daten: echtes Sidecar, abgelaufener Cache oder Offline-Fallback. */
-export type FeedSource =
-  | "tv_scraper"
-  | "cache_stale"
-  | "synthetic"
-  | "unknown"
-  | "binance"
-  | "mexc"
-  | "mext"
-  | "ccxt"
-  | "coinmarketcap"
-  | "coinmarketbase"
-  | "coinbase"
-  | "hyperliquid"
-  | "yahoo"
-  | "yahoo_finance"
-  | "msn"
-  | "msn_finance";
-
 export interface FeedMeta {
-  source: FeedSource;
+  source: "tv_scraper" | "cache_stale" | "synthetic" | "unknown";
   degraded: boolean;
   cached: boolean;
   age_s?: number | null;
   upstream_error?: string | null;
-  exchange?: string | null;
-  via?: string | null;
 }
 
 export interface ScraperHealth {
@@ -554,16 +534,16 @@ export const sigmaApi = {
     ),
 
   // Market / Regime
-  ohlc: (symbol: string, interval: number, count = 300, source = "") =>
-    request<{ candles: Candle[]; feed?: FeedMeta }>(
-      `/api/v1/market/ohlc?symbol=${encodeURIComponent(symbol)}&interval=${interval}&count=${count}${source ? `&source=${encodeURIComponent(source)}` : ""}`,
+  pionexSymbols: () =>
+    request<{ count: number; symbols: Array<{ symbol: string; display: string; base: string; quote: string; exchange: string }> }>(
+      "/api/v1/market/pionex-symbols",
+      undefined,
+      12000,
     ),
-  marketSources: () =>
-    request<{
-      sources: Array<{ name: string; display_name: string; available: boolean; requires_api_key: boolean; base_url?: string }>;
-      count: number;
-      default: string;
-    }>("/api/v1/market/sources"),
+  ohlc: (symbol: string, interval: number, count = 300, exchange = "KRAKEN") =>
+    request<{ candles: Candle[]; feed?: FeedMeta }>(
+      `/api/v1/market/ohlc?symbol=${encodeURIComponent(symbol)}&interval=${interval}&count=${count}&exchange=${encodeURIComponent(exchange)}`,
+    ),
   /** Fallback: TV-CSV/Store-Kerzen aus dem Core, falls der Scraper (:8001) schläft. */
   ohlcFallback: async (
     symbol: string,
@@ -702,10 +682,10 @@ export const sigmaApi = {
     return `${proto}//${window.location.host}/api/v1/llm/stream`;
   },
   /** LWC guide §6 — visualization-plane candle / execution stream. */
-  marketFeedUrl: (symbol: string, interval = 15) => {
+  marketFeedUrl: (symbol: string, interval = 15, exchange = "KRAKEN") => {
     const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
     const sym = encodeURIComponent(symbol);
-    return `${proto}//${window.location.host}/ws/market-feed/${sym}?interval=${interval}`;
+    return `${proto}//${window.location.host}/ws/market-feed/${sym}?interval=${interval}&exchange=${encodeURIComponent(exchange)}`;
   },
   fromTemplate: (template: string, name?: string) =>
     post<any>("/api/strategies/from-template", { template, name }),
@@ -764,6 +744,8 @@ export const sigmaApi = {
   propSimHealth: () => request<any>("/api/v1/prop-sim/health"),
   propSimSimulate: (body: Record<string, unknown>) => post<any>("/api/v1/prop-sim/simulate", body),
   propSimFromM8: (body: Record<string, unknown>) => post<any>("/api/v1/prop-sim/from-m8", body),
+
+  // §32 Kraken Paper Lab
 
   // §32 Kraken Paper Lab
   paperLab: (limit = 50) => request<any>(`/api/v1/paper-lab?limit=${limit}`),
@@ -863,15 +845,13 @@ export function m8Color(state: string): string {
 // =============================================================================
 
 export interface SigmaFeedMeta {
-  source: FeedSource;
+  source: "tv_scraper" | "cache_stale" | "synthetic" | "unknown";
   available: boolean;
   degraded: boolean;
   cached?: boolean;
   age_s?: number | null;
   upstream_error?: string | null;
   error?: string | null;
-  exchange?: string | null;
-  via?: string | null;
 }
 
 export interface SigmaPanelBase {

@@ -1,11 +1,9 @@
 """
-=========================================================
-Datei:      app/core/config.py
+==================================================Datei:      app/core/config.py
 Zweck:      Zentraler Konfigurations-Hub (Hot-Reload fähig)
 System:     Manas: Ciel Core Matrix — Projekt:Sigma
 Knoten:     Jaune (Carrera-Engine) / Core
-=========================================================
-"""
+=================================================="""
 from __future__ import annotations
 
 import os
@@ -130,6 +128,12 @@ class SigmaConfig:
     # --- LuxAlgo MCP (Sigma×LuxAlgo synthesis) -------------------------------------
     luxalgo_mcp_url: str = "https://mcp.luxalgo.com/mcp"
     luxalgo_mcp_token: str = ""  # optional API token for prop-firm / premium
+    # --- Kronos Agent OS Control Plane (app/kronos) -----------------------------------
+    # Maschinen-Operator-Credential fuer den externen Agenten (kein WebAuthn).
+    # Leer = Control-Plane deaktiviert (fail-closed). Siehe docs/KRONOS-INTEGRATION.md.
+    kronos_token: str = ""
+    kronos_audit_path: str = ""
+    sigma_api_url: str = "http://127.0.0.1:8000"
 
     # --- TradingView MCP (CSV seam) ---------------------------------------------------
     tv_mcp_url: str = "fake"  # set SIGMA_TV_MCP_URL for live; 'fake' for sandbox/tests
@@ -163,18 +167,15 @@ class SigmaConfig:
     msn_base_url: str = "https://assets.msn.com"
     cmc_base_url: str = "https://pro-api.coinmarketcap.com"
     cmc_api_key: str = ""
-
     # --- Runtime ---------------------------------------------------------------------
     api_host: str = "0.0.0.0"
     api_port: int = bp.PORT_CORE
     sse_interval_seconds: float = 2.0
     log_level: str = "INFO"
 
-    # =====================================================================
-    # Blueprint L4 hard-coded surface (docs/BLUEPRINT-SIGMA.md v3.0)
+    # ==============================================================    # Blueprint L4 hard-coded surface (docs/BLUEPRINT-SIGMA.md v3.0)
     # Alle Defaults stammen aus app/core/blueprint.py — keine Magic Numbers.
-    # =====================================================================
-
+    # ==============================================================
     # --- §1 Prozesse / Pfade ------------------------------------------------
     install_root: str = bp.INSTALL_ROOT
     l4_config_path: str = bp.PATH_L4_CONFIG
@@ -305,6 +306,9 @@ class SigmaConfig:
             self.telegram_chat_id = _env("TELEGRAM_CHAT_ID", self.telegram_chat_id)
             self.luxalgo_mcp_url = _env_first("SIGMA_LUXALGO_MCP_URL", "LUXALGO_MCP_URL", default=self.luxalgo_mcp_url)
             self.luxalgo_mcp_token = _env_first("SIGMA_LUXALGO_TOKEN", "LUXALGO_API_TOKEN", default=self.luxalgo_mcp_token)
+            self.kronos_token = _env("SIGMA_KRONOS_TOKEN", self.kronos_token)
+            self.kronos_audit_path = _env("SIGMA_KRONOS_AUDIT_PATH", self.kronos_audit_path)
+            self.sigma_api_url = _env("SIGMA_API_URL", self.sigma_api_url)
             self.tv_mcp_url = _env("SIGMA_TV_MCP_URL", self.tv_mcp_url)
             self.tv_mcp_timeout_s = _env_float("SIGMA_TV_MCP_TIMEOUT_S", self.tv_mcp_timeout_s)
             self.tv_mcp_concurrency = _env_int("SIGMA_TV_MCP_CONCURRENCY", self.tv_mcp_concurrency)
