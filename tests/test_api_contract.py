@@ -476,6 +476,9 @@ def test_tv_library_list_and_import_is_idempotent_paper(client):
         tvlib.set_tv_library_driver_factory(None)
 
 
+def test_sync_balance_without_keys_is_empty(client, monkeypatch):
+    monkeypatch.delenv("KRAKEN_API_KEY", raising=False)
+    monkeypatch.delenv("KRAKEN_API_SECRET", raising=False)
 def test_sync_balance_without_keys_is_empty(client, monkeypatch, tmp_path):
     monkeypatch.delenv("KRAKEN_API_KEY", raising=False)
     monkeypatch.delenv("KRAKEN_API_SECRET", raising=False)
@@ -616,10 +619,8 @@ def test_zero_mock_seams_are_honest_empty(client):
     assert poly.get("valid") is False and poly.get("reason") == "missing_data"
 
 
-# =============================================================================
-# MP-17 — Sigma Panel-/Research-Routen (fail-closed, ohne Fachmodule)
-# =============================================================================
-
+# ======================================================================# MP-17 — Sigma Panel-/Research-Routen (fail-closed, ohne Fachmodule)
+# ======================================================================
 MP17_SIGMA_GET_ENDPOINTS = [
     "/api/v1/sigma/regime",
     "/api/v1/sigma/risk",

@@ -1,14 +1,12 @@
 """
-=========================================================
-Datei:      app/core/blueprint.py
+==================================================Datei:      app/core/blueprint.py
 Zweck:      HARD-CODED CANONICAL SPEC — Projekt:Sigma L4
             Maschinenlesbare Fassung von:
               * docs/BLUEPRINT-SIGMA.md  (Spec Freeze v3.0, 5-Loop A-E)
               * docs/MASTERPROMPT.md     (Ciel Core Matrix 3.0)
 System:     Manas: Ciel Core Matrix — Projekt:Sigma
 Knoten:     Jaune (Carrera-Engine) / Core
-=========================================================
-
+==================================================
 Dieses Modul ist die **einzige** Stelle, an der Blueprint-Werte im Code
 festverdrahtet sind. Jede Engine (Loop A-E), die Ports, Pfade, Limits,
 Schwellen, Badges, Panels oder Routen braucht, importiert sie von hier —
@@ -28,10 +26,8 @@ from enum import Enum
 from types import MappingProxyType
 from typing import Any, Dict, Mapping, Tuple
 
-# =============================================================================
-# 0. Identität / Freeze-Header
-# =============================================================================
-
+# ======================================================================# 0. Identität / Freeze-Header
+# ======================================================================
 # Implementierter Stand (dieses Modul ist die Wahrheit fuer den Code).
 BLUEPRINT_VERSION = "3.0"
 BLUEPRINT_STATUS = "Canonical Spec Freeze v3.0 (5-Loop A-E, Virtual Bots, FlexLayout Terminal, Reward/ONNX/Telegram)"
@@ -109,10 +105,8 @@ PRIMORDIALS: Mapping[str, str] = MappingProxyType({
 })
 NOIR_MIN_CREFFEKTIVITAET_SCORE = 6  # von 8
 
-# =============================================================================
-# 1. Prozesse, Ports, Verzeichnisse (§1)
-# =============================================================================
-
+# ======================================================================# 1. Prozesse, Ports, Verzeichnisse (§1)
+# ======================================================================
 PORT_CORE = 8000
 PORT_SCRAPER = 8001
 PORT_REDIS = 6379
@@ -170,10 +164,8 @@ STRATEGY_FILE_LAYOUT: Mapping[str, str] = MappingProxyType({
     "backtest_meta": "./data/strategies/{id}/backtests/{bid}_meta.json",
 })
 
-# =============================================================================
-# 2. Fünf Loops A-E (§2)
-# =============================================================================
-
+# ======================================================================# 2. Fünf Loops A-E (§2)
+# ======================================================================
 
 class Loop(str, Enum):
     A_LIVE = "A"
@@ -210,10 +202,8 @@ LOOPS: Mapping[Loop, LoopSpec] = MappingProxyType({
         "Trade Close / Cron", "Badges, Reward, Allocator, Self-Heal, RAM", "Vollautomatisch"),
 })
 
-# =============================================================================
-# 3. Modul-Inventar (§3) — Pfad-Kontrakt
-# =============================================================================
-
+# ======================================================================# 3. Modul-Inventar (§3) — Pfad-Kontrakt
+# ======================================================================
 MODULES_KEEP: Mapping[str, str] = MappingProxyType({
     "app/execution/M8StateEngine.py": "ACTIVE/THROTTLED/QUARANTINED/RETIRED; Redis m8:state:{id}",
     "app/execution/JudgeEngine.py": "8 Gates vor Order",
@@ -275,10 +265,8 @@ MODULES_DROP: Mapping[str, str] = MappingProxyType({
     "Firebase als Core-Dependency": "Optional/ignorieren",
 })
 
-# =============================================================================
-# 4. Loop A — Live Execution (§4, §17)
-# =============================================================================
-
+# ======================================================================# 4. Loop A — Live Execution (§4, §17)
+# ======================================================================
 WEBHOOK_ROUTE = "/api/v1/signal/webhook"
 WEBHOOK_INGEST_ROUTE = "/api/v1/signal/ingest"
 WEBHOOK_SECRET_ENV = "SIGMA_WEBHOOK_SECRET"
@@ -382,10 +370,8 @@ ALERT_UNCHANGED_ON_EVENTS: Tuple[str, ...] = ("entry_filled", "exit_filled", "au
 ALERT_DISABLE_ON_EVENTS: Tuple[str, ...] = ("ui_stop", "m8_quarantined", "m8_retired", "kill_switch")
 ALERT_NAME_TEMPLATE = "sigma:{strategy_id}"
 
-# =============================================================================
-# 5. Loop B — Backtest / GA (§5, §17.4)
-# =============================================================================
-
+# ======================================================================# 5. Loop B — Backtest / GA (§5, §17.4)
+# ======================================================================
 TV_MAX_CONCURRENCY = 1                  # Playwright serialisiert
 TV_NAVIGATION_TIMEOUT_MS = 120_000
 TV_TESTER_RUN_TIMEOUT_MS = 180_000
@@ -403,10 +389,8 @@ GA_CONCURRENCY = TV_MAX_CONCURRENCY
 DSR_SHADOW_GATE = 0.95
 MIN_TRADES_FOR_GATE = 30
 
-# =============================================================================
-# 6. Loop C — Scraper Feed (§6)
-# =============================================================================
-
+# ======================================================================# 6. Loop C — Scraper Feed (§6)
+# ======================================================================
 SCRAPER_BASE_URL = "http://127.0.0.1:8001"
 SCRAPER_TIMEOUT_S = 30
 SCRAPER_ENDPOINTS: Mapping[str, str] = MappingProxyType({
@@ -436,13 +420,27 @@ SCRAPER_TIMEFRAMES: Tuple[str, ...] = (
     "1m", "3m", "5m", "10m", "15m", "30m", "1h", "2h", "4h", "1d", "1w",
 )
 
-MARKET_SOURCES: Tuple[str, ...] = ("synthetic", "tv_scraper", "ccxt_ws")
+MARKET_SOURCES: Tuple[str, ...] = (
+    "synthetic",
+    "tv_scraper",
+    "ccxt_ws",
+    "binance",
+    "mexc",
+    "mext",
+    "ccxt",
+    "coinmarketcap",
+    "coinmarketbase",
+    "coinbase",
+    "hyperliquid",
+    "yahoo",
+    "yahoo_finance",
+    "msn",
+    "msn_finance",
+)
 MARKET_SOURCE_PROD = "tv_scraper"
 
-# =============================================================================
-# 7. API-Vertrag (§7, §8.3, §5)
-# =============================================================================
-
+# ======================================================================# 7. API-Vertrag (§7, §8.3, §5)
+# ======================================================================
 API_ROUTES: Mapping[str, str] = MappingProxyType({
     "POST /api/v1/signal/webhook": "Loop A Signaleingang (Legacy + Schema-A Forward)",
     "POST /api/v1/signal/ingest": "Loop A Schema-A Ingest (SigmaL4AlertPayload)",
@@ -470,10 +468,8 @@ STRATEGY_PERSISTED_FIELDS: Tuple[str, ...] = (
     "tv_alert_id", "tv_script_id", "alert_status", "pine_inputs_schema",
 )
 
-# =============================================================================
-# 8. UI — Sigma Terminal (§8, Masterprompt §4.D)
-# =============================================================================
-
+# ======================================================================# 8. UI — Sigma Terminal (§8, Masterprompt §4.D)
+# ======================================================================
 TERMINAL_COMPONENT = "src/components/SigmaTerminal.tsx"
 TERMINAL_PANELS: Tuple[str, ...] = (
     "VirtualBotDeck",
@@ -498,10 +494,8 @@ STRATEGY_CARD_REQUIRED_FIELDS: Tuple[str, ...] = (
 )
 RUNNER_STATES: Tuple[str, ...] = ("RUNNING", "PAUSED", "QUARANTINED")
 
-# =============================================================================
-# 9. Regime-Detektor (§21, Masterprompt §3.A)
-# =============================================================================
-
+# ======================================================================# 9. Regime-Detektor (§21, Masterprompt §3.A)
+# ======================================================================
 
 class Regime(str, Enum):
     STRONG_BULL = "STRONG_BULL"
@@ -524,20 +518,16 @@ ATR_PCTL_CRISIS_MIN = 95.0          # >= 95 Emergency Volatility Crisis -> Entry
 HURST_MEAN_REVERSION_MAX = 0.45
 HURST_TREND_MIN = 0.55
 
-# =============================================================================
-# 10. Self-Optimizing ONNX (§21, Masterprompt §3.B)
-# =============================================================================
-
+# ======================================================================# 10. Self-Optimizing ONNX (§21, Masterprompt §3.B)
+# ======================================================================
 BRIER_DRIFT_THRESHOLD = 0.28        # BS > 0.28 -> Temperatur erhoehen
 ONNX_TEMPERATURE_DEFAULT = 1.0
 ONNX_TEMPERATURE_STEP = 0.1
 ONNX_TEMPERATURE_MAX = 3.0
 ONNX_SHADOW_GATE_BEFORE_HOT_RELOAD = True
 
-# =============================================================================
-# 11. Reward Shaping (§21, Masterprompt §3.C)
-# =============================================================================
-
+# ======================================================================# 11. Reward Shaping (§21, Masterprompt §3.C)
+# ======================================================================
 REWARD_WEIGHTS: Mapping[str, float] = MappingProxyType({
     "w1_pnl": 1.0,
     "w2_mfe_mae": 0.5,
@@ -552,10 +542,8 @@ REWARD_MULTIPLIER_C = 0.5
 REWARD_MULTIPLIER_F = 0.5
 STRIKES_TO_QUARANTINE = 3
 
-# =============================================================================
-# 12. Academy Badges (§18)
-# =============================================================================
-
+# ======================================================================# 12. Academy Badges (§18)
+# ======================================================================
 BADGE_MIN_SAMPLE = 30               # N >= 30 sonst INSUFFICIENT_SAMPLE
 BADGE_INSUFFICIENT = "INSUFFICIENT_SAMPLE"
 BADGE_S_WINRATE_MIN = 0.60
@@ -591,10 +579,8 @@ CAUSAL_FAULTS: Tuple[str, ...] = (
     "LEVERAGE_FAULT", "PARAMETER_FAULT", "ASSET_MISMATCH", "STRUCTURAL_DEFECT",
 )
 
-# =============================================================================
-# 13. Style & Campaign Horizons (Masterprompt §3.D)
-# =============================================================================
-
+# ======================================================================# 13. Style & Campaign Horizons (Masterprompt §3.D)
+# ======================================================================
 
 @dataclass(frozen=True)
 class StyleSpec:
@@ -612,10 +598,8 @@ STYLES: Tuple[StyleSpec, ...] = (
     StyleSpec("STYLE_POSITION_INVEST", "1D", "Wochen-Monate", "90d+ Makro", ""),
 )
 
-# =============================================================================
-# 14. Virtual Bot Engine (§20)
-# =============================================================================
-
+# ======================================================================# 14. Virtual Bot Engine (§20)
+# ======================================================================
 VIRTUAL_BOT_EXCHANGE_PRIMARY = "kraken_cli"
 VIRTUAL_BOT_SIZING_BASIS = "bot.current_equity"     # niemals Gesamtkonto
 VIRTUAL_BOT_VAULT_TABLE = "strategy_vaults"
@@ -631,10 +615,8 @@ DEADMAN_TIMEOUT_SECONDS = 1800          # 30 min ohne Kraken-Time-Ping → Trigg
 DEADMAN_CANCEL_ONLY_IF_NATIVE_STOP = True
 DEADMAN_FALLBACK_ACTION = "close_all_market"
 
-# =============================================================================
-# 15. Memory Watchdog (§21, Masterprompt Loop E)
-# =============================================================================
-
+# ======================================================================# 15. Memory Watchdog (§21, Masterprompt Loop E)
+# ======================================================================
 # Stufen relativ zum Prozess-/cgroup-Budget (4G), nicht zum Host-RAM.
 # 60/72 liegen vor systemd MemoryHigh=3G; 92 vor MemoryMax=4G.
 MEMORY_STAGES_PCT: Tuple[float, ...] = (60.0, 72.0, 85.0, 92.0)
@@ -647,10 +629,8 @@ MEMORY_IDLE_ONLY = True
 MEMORY_IDLE_MIN_STAGE = 3          # GC + DuckDB immer; Reaper nur ohne laufenden TV-Job
 MEMORY_HOUSEKEEP_S = 90.0          # Stage-0 malloc_trim / gc, damit Arenen nicht anwachsen
 
-# =============================================================================
-# 16. Telegram Operator (§21, Masterprompt §4.B)
-# =============================================================================
-
+# ======================================================================# 16. Telegram Operator (§21, Masterprompt §4.B)
+# ======================================================================
 TELEGRAM_WHITELIST_ENV = "TELEGRAM_CHAT_ID"
 TELEGRAM_FAST_PATH_COMMANDS: Tuple[str, ...] = ("/status", "/pause", "/resume", "/kill")
 TELEGRAM_FAST_PATH_BUDGET_MS = 50
@@ -660,10 +640,8 @@ LLM_TOOLS: Tuple[str, ...] = (
     "update_risk_settings", "control_strategy_runner", "edit_strategy_pine_code", "query_telemetry",
 )
 
-# =============================================================================
-# 17. Self-Healing Selector Engine (§16)
-# =============================================================================
-
+# ======================================================================# 17. Self-Healing Selector Engine (§16)
+# ======================================================================
 SELECTORS_LOCAL_PATH_ENV = "SIGMA_SELECTORS_PATH"
 SELECTORS_REMOTE_URL_ENV = "SIGMA_SELECTORS_REMOTE_URL"
 SELECTORS_SHA256_ENV = "SIGMA_SELECTORS_SHA256"
@@ -673,10 +651,8 @@ SELECTOR_DOWNLOAD_WINDOW_SECONDS = 300
 SELECTOR_ERROR_CODE = "ELEMENT_NOT_FOUND"
 SELECTOR_RETRY_AFTER_REMOTE_REFRESH = 1     # genau einmal, keine Endlosschleife
 
-# =============================================================================
-# 18. Redis-Keys (§11)
-# =============================================================================
-
+# ======================================================================# 18. Redis-Keys (§11)
+# ======================================================================
 REDIS_KEYS: Mapping[str, str] = MappingProxyType({
     "m8_state": "m8:state:{instance_id}",
     "m8_processed_trades": "m8:processed_trades:{instance_id}",
@@ -689,10 +665,8 @@ REDIS_KEYS: Mapping[str, str] = MappingProxyType({
     "tv_job": "sigma:tv:job:{id}",
 })
 
-# =============================================================================
-# 19. Systemd / Delivery / Env (§10, §13, §9)
-# =============================================================================
-
+# ======================================================================# 19. Systemd / Delivery / Env (§10, §13, §9)
+# ======================================================================
 SYSTEMD_UNITS: Tuple[str, ...] = (
     "sigma-redis.service", "sigma-scraper.service", "sigma-core.service",
     "sigma-tv-worker.service", "sigma-telegram.service",
@@ -716,13 +690,38 @@ ENV_MATRIX: Mapping[str, str] = MappingProxyType({
     "SIGMA_TV_SCRAPER_URL": "Scraper Sidecar (default http://127.0.0.1:8001)",
     "SIGMA_TV_STORAGE_STATE": "Playwright storage state JSON",
     "SIGMA_TV_EXPORT_DIR": "CSV-Exportverzeichnis",
-    "SIGMA_MARKET_SOURCE": "synthetic|tv_scraper|ccxt_ws",
+    "SIGMA_MARKET_SOURCE": "synthetic|tv_scraper|ccxt_ws|all (default: tv_scraper)",
     "SIGMA_LIVE_TRADING": "0|1 — Kraken CLI scharf schalten",
     "SIGMA_ONNX_MODEL_PATH": "Regime/Confidence Modell",
     "SIGMA_WEBHOOK_SECRET": "Shared Secret fuer Pine Alerts",
     "SIGMA_SELECTORS_PATH": "Lokale selectors.yaml",
     "SIGMA_SELECTORS_REMOTE_URL": "Remote Self-Heal Quelle",
     "SIGMA_SELECTORS_SHA256": "Optionale Integritaetspruefung",
+    "SIGMA_OHLC_ALL_ENABLED": "Master-Schalter: 1=alle OHLC Provider aktiv (default 1), 0=alle aus",
+    "SIGMA_BINANCE_ENABLED": "Binance OHLC aktiv (default 1)",
+    "SIGMA_MEXC_ENABLED": "MEXC/mext OHLC aktiv (default 1) — alias SIGMA_MEXT_ENABLED",
+    "SIGMA_HYPERLIQUID_ENABLED": "Hyperliquid OHLC aktiv (default 1)",
+    "SIGMA_CCXT_ENABLED": "CCXT Unified aktiv (default 1) — braucht pip install ccxt, fallback via HTTP",
+    "SIGMA_COINMARKETCAP_ENABLED": "CoinMarketCap/Coinbase/CoinGecko OHLC aktiv (default 1) — SIGMA_CMC_API_KEY optional",
+    "SIGMA_CMC_API_KEY": "CoinMarketCap Pro API Key (optional, fallback auf Coinbase/CoinGecko)",
+    "SIGMA_COINBASE_ENABLED": "Alias für SIGMA_CMC_ENABLED",
+    "SIGMA_YAHOO_ENABLED": "Yahoo Finance OHLC aktiv (default 1)",
+    "SIGMA_MSN_ENABLED": "MSN Finance OHLC aktiv (default 1)",
+    "SIGMA_BINANCE_BASE_URL": "Binance REST override (default https://api.binance.com)",
+    "SIGMA_MEXC_BASE_URL": "MEXC REST override (default https://api.mexc.com)",
+    "SIGMA_HYPERLIQUID_BASE_URL": "Hyperliquid REST override (default https://api.hyperliquid.xyz)",
+    "SIGMA_YAHOO_BASE_URL": "Yahoo Finance override (default https://query1.finance.yahoo.com)",
+    "SIGMA_MSN_BASE_URL": "MSN Finance override (default https://assets.msn.com)",
+    # LuxAlgo synthesis
+    "SIGMA_LUXALGO_MCP_URL": "LuxAlgo MCP endpoint (default https://mcp.luxalgo.com/mcp) — public, no key for charts",
+    "SIGMA_LUXALGO_TOKEN": "LuxAlgo API token (optional, for prop/payment tools)",
+    "LUXALGO_MCP_URL": "Alias SIGMA_LUXALGO_MCP_URL",
+    "LUXALGO_API_TOKEN": "Alias SIGMA_LUXALGO_TOKEN",
+    "SIGMA_CMC_BASE_URL": "CoinMarketCap override (default https://pro-api.coinmarketcap.com)",
+    "SIGMA_KRONOS_TOKEN": "Kronos machine token (empty=disabled, fail-closed)",
+    "SIGMA_KRONOS_AUDIT_PATH": "Kronos audit log path",
+    "SIGMA_API_URL": "Kronos Sigma API URL (default http://127.0.0.1:8000)",
+    "SIGMA_KRONOS_TIMEOUT_S": "Kronos agent timeout",
     "TELEGRAM_BOT_TOKEN": "Telegram Operator",
     "TELEGRAM_CHAT_ID": "Whitelist Chat",
 })
@@ -757,10 +756,8 @@ M8_BASE_BUDGET_USD = 50.0
 M8_AUTOPSY_ORDER = "v1.2.0"
 
 
-# =============================================================================
-# 20. Normative Helfer (pure functions über den hard-coded Werten)
-# =============================================================================
-
+# ======================================================================# 20. Normative Helfer (pure functions über den hard-coded Werten)
+# ======================================================================
 def alert_policy_for_state(state: "M8State | str") -> M8AlertPolicy:
     """§4.6 — welche Alert-Aktion / Size gilt für einen M8-State."""
     key = M8State(state) if not isinstance(state, M8State) else state
@@ -925,10 +922,8 @@ def spec_summary() -> Dict[str, Any]:
     }
 
 
-# =============================================================================
-# 23. Zeit-Anker & Scheduler-Matrix (§23, Masterprompt Axiom 4/5)
-# =============================================================================
-
+# ======================================================================# 23. Zeit-Anker & Scheduler-Matrix (§23, Masterprompt Axiom 4/5)
+# ======================================================================
 KRAKEN_TIME_URL = "https://api.kraken.com/0/public/Time"
 CLOCK_RESYNC_INTERVAL_S = 3600          # stündlicher Re-Sync
 CLOCK_MAX_OFFSET_WARN_S = 2.0           # Drift-Warnung ab 2 s
@@ -976,10 +971,8 @@ SCHEDULER_TIMEZONE = "UTC"
 MAX_CACHED_DEPTH_AGE_S = 3              # kein Dauer-Orderbuch-Scan (§23.2)
 SCOUT_INCUBATOR_CYCLE_MINUTES = 30      # §31.3
 
-# =============================================================================
-# 24. Glint x Orderbook Confluence (§24)
-# =============================================================================
-
+# ======================================================================# 24. Glint x Orderbook Confluence (§24)
+# ======================================================================
 DEPTH_BAND_PCT = 0.02                   # 2 % Tiefe je Seite
 DEPTH_IMBALANCE_CONFIRM = 0.30          # I_depth >= +0.30 -> bestätigt
 DEPTH_IMBALANCE_VETO = -0.20            # I_depth <= -0.20 -> Liquidity Trap
@@ -996,10 +989,8 @@ class ConfluenceVerdict(str, Enum):
 
 ORDERBOOK_WALL_REJECT = "ORDERBOOK_WALL_REJECT"
 
-# =============================================================================
-# 25. Closed-Loop Order ACK & Retry (§25, Axiom 6)
-# =============================================================================
-
+# ======================================================================# 25. Closed-Loop Order ACK & Retry (§25, Axiom 6)
+# ======================================================================
 
 class OrderAck(str, Enum):
     FILLED = "FILLED"
@@ -1019,10 +1010,8 @@ ORDER_RECEIPTS_ROUTE = "/api/orders/receipts"
 ORDER_RECEIPT_LOG = "./data/logs/orders.jsonl"
 IDEMPOTENCY_KEY_TEMPLATE = "sig_{strategy_id}_{ticker}_{bar_time}"
 
-# =============================================================================
-# 26. Multi-Provider Rate Limiter (§26)
-# =============================================================================
-
+# ======================================================================# 26. Multi-Provider Rate Limiter (§26)
+# ======================================================================
 TV_SUBSCRIPTION_TIERS: Mapping[str, int] = MappingProxyType({
     "free": 0, "essential": 20, "plus": 100, "premium": 400, "ultimate": 1000,
 })
@@ -1049,10 +1038,8 @@ KRAKEN_SOFT_CAP_PCT = 0.80              # ab 80 % Hintergrund-Polls pausieren
 TELEGRAM_MAX_MESSAGES_PER_S = 1.0
 HTTP_429_BACKOFF_S: Tuple[float, ...] = (10.0, 30.0, 60.0)
 
-# =============================================================================
-# 27. Epidemic SIR Contagion (§27)
-# =============================================================================
-
+# ======================================================================# 27. Epidemic SIR Contagion (§27)
+# ======================================================================
 SIR_R0_HEDGE_THRESHOLD = 1.5            # >= 1.5 -> FLIGHT_TO_CASH_AND_HEDGE
 SIR_R0_DERISK_THRESHOLD = 1.0           # >= 1.0 -> Futures-Sizing -50 %
 SIR_DERISK_SIZE_MULTIPLIER = 0.5
@@ -1071,10 +1058,8 @@ class ContagionMode(str, Enum):
 
 CONTAGION_VETO_CODE = "ERR_CONTAGION_VETO_R0"
 
-# =============================================================================
-# 28. 50/50 Flywheel (§28, Axiom 7)
-# =============================================================================
-
+# ======================================================================# 28. 50/50 Flywheel (§28, Axiom 7)
+# ======================================================================
 FLYWHEEL_DEPOSIT_TO_FUTURES_PCT = 1.0   # 100 % Einzahlung -> Futures
 FLYWHEEL_PROFIT_REINVEST_PCT = 0.5      # 50 % Bot-Reinvest
 FLYWHEEL_PROFIT_VAULT_PCT = 0.5         # 50 % Spot-Tresor
@@ -1084,10 +1069,8 @@ FLYWHEEL_VAULT_QUOTE = "EUR"
 FLYWHEEL_ONE_WAY = True                 # Spot -> Futures niemals automatisch
 FLYWHEEL_LEDGER_TABLE = "flywheel_ledger"
 
-# =============================================================================
-# 29. Fester Hebel pro Strategie (§29, Axiom 8)
-# =============================================================================
-
+# ======================================================================# 29. Fester Hebel pro Strategie (§29, Axiom 8)
+# ======================================================================
 FIXED_LEVERAGE_MIN = 1
 FIXED_LEVERAGE_MAX = 5
 FIXED_LEVERAGE_DEFAULT = 1
@@ -1099,10 +1082,8 @@ STYLE_DEFAULT_LEVERAGE: Mapping[str, int] = MappingProxyType({
     "STYLE_POSITION_INVEST": 1,
 })
 
-# =============================================================================
-# 30. Erweiterte UI-Panels (§30, §37.4, §38.4)
-# =============================================================================
-
+# ======================================================================# 30. Erweiterte UI-Panels (§30, §37.4, §38.4)
+# ======================================================================
 TERMINAL_PANELS_EXTENDED: Tuple[str, ...] = (
     "OrderbookConfluencePanel",
     "SchedulerTelemetryPanel",
@@ -1136,10 +1117,8 @@ TERMINAL_PRESETS_EXTENDED: Tuple[str, ...] = (
 ALL_TERMINAL_PANELS: Tuple[str, ...] = TERMINAL_PANELS + TERMINAL_PANELS_EXTENDED
 ALL_TERMINAL_PRESETS: Tuple[str, ...] = TERMINAL_PRESETS + TERMINAL_PRESETS_EXTENDED
 
-# =============================================================================
-# 31. Die 3 Trigger-Pfade (§31, Axiom 9)
-# =============================================================================
-
+# ======================================================================# 31. Die 3 Trigger-Pfade (§31, Axiom 9)
+# ======================================================================
 
 class TriggerPath(str, Enum):
     MANUAL = "MANUAL"                    # UI / LLM-Chat / Telegram
@@ -1158,10 +1137,8 @@ LIFECYCLE_STEPS: Tuple[str, ...] = (
 )
 STRATEGY_START_ROUTE = "/api/strategies/{id}/start"
 
-# =============================================================================
-# 32. Kraken Paper Trading Lab (§32, Axiom 10)
-# =============================================================================
-
+# ======================================================================# 32. Kraken Paper Trading Lab (§32, Axiom 10)
+# ======================================================================
 
 class ExecutionMode(str, Enum):
     LIVE = "live"
@@ -1184,10 +1161,8 @@ KRAKEN_PAPER_COMMANDS: Mapping[str, str] = MappingProxyType({
     "futures_order": "kraken futures paper order {side} {pair} {volume} --type {ordertype} --price {price}",
 })
 
-# =============================================================================
-# 33. Webhook-Alert-Schemata (§33, Axiom 11)
-# =============================================================================
-
+# ======================================================================# 33. Webhook-Alert-Schemata (§33, Axiom 11)
+# ======================================================================
 WEBHOOK_SCHEMAS: Tuple[str, ...] = ("SIGMA_L4_MASTER", "PIONEX_NATIVE", "ML_TELEMETRY")
 SIGMA_L4_REQUIRED_FIELDS: Tuple[str, ...] = (
     "secret", "idempotency_key", "strategy_id", "bot_id", "symbol", "action",
@@ -1204,10 +1179,8 @@ INGESTION_PIPELINE_STEPS: Tuple[str, ...] = (
     "reliable_dispatch",
 )
 
-# =============================================================================
-# 34. LLM Tool-Contracts (§34, Axiom 12)
-# =============================================================================
-
+# ======================================================================# 34. LLM Tool-Contracts (§34, Axiom 12)
+# ======================================================================
 LLM_TOOLS: Mapping[str, str] = MappingProxyType({
     "update_risk_settings": "max_daily_loss_usd, kelly_fraction, max_open_positions, global_max_leverage",
     "control_bot": "START | PAUSE | STOP | QUARANTINE (+ adjusted_budget_eur)",
@@ -1225,10 +1198,8 @@ LLM_STREAM_SENDERS: Tuple[str, ...] = ("USER", "ASSISTANT", "SYSTEM", "TOOL_EXEC
 LLM_UI_TRIGGERS: Tuple[str, ...] = ("REFRESH_BOT_DECK", "RELOAD_CHART", "OPEN_INSPECTOR")
 LLM_TOOL_STATUSES: Tuple[str, ...] = ("SUCCESS", "FAILED", "CONFIRMATION_REQUIRED")
 
-# =============================================================================
-# 35. Exact TradingView CSV Roundtrip (§35, Axiom 13)
-# =============================================================================
-
+# ======================================================================# 35. Exact TradingView CSV Roundtrip (§35, Axiom 13)
+# ======================================================================
 CSV_KEEP_ORIGINAL_FILENAME = True
 CSV_HEADER_MUST_MATCH_BYTEWISE = True
 CSV_ALLOWED_DELIMITERS: Tuple[str, ...] = (",", ";")
@@ -1241,10 +1212,8 @@ CSV_META_FIELDS: Tuple[str, ...] = (
 )
 CSV_FORBIDDEN_FILENAMES: Tuple[str, ...] = ("parameters_optimized.csv",)
 
-# =============================================================================
-# 36. Unified Error Taxonomy (§36, Axiom 14)
-# =============================================================================
-
+# ======================================================================# 36. Unified Error Taxonomy (§36, Axiom 14)
+# ======================================================================
 ERROR_LOG_PATH = "./data/logs/errors.jsonl"
 ERROR_CATEGORIES: Mapping[str, str] = MappingProxyType({
     "E1000": "AUTHENTICATION",
@@ -1301,10 +1270,8 @@ ERROR_CATALOG: Mapping[str, Tuple[str, str, str]] = MappingProxyType({
 ERROR_SEVERITIES: Tuple[str, ...] = ("LOW", "MEDIUM", "HIGH", "CRITICAL")
 ERROR_TELEGRAM_PUSH_SEVERITIES: Tuple[str, ...] = ("HIGH", "CRITICAL")
 
-# =============================================================================
-# 37. Live Process & AI Log Console (§37, Axiom 15)
-# =============================================================================
-
+# ======================================================================# 37. Live Process & AI Log Console (§37, Axiom 15)
+# ======================================================================
 LOG_STREAM_ROUTE = "/api/v1/logs/stream"
 LOG_VIEW_ROUTE = "/logs"
 LOG_SOURCES: Mapping[str, str] = MappingProxyType({
@@ -1319,10 +1286,8 @@ LOG_POLL_INTERVAL_MS = 250
 LOG_CLIENT_RING_BUFFER_LINES = 2000
 LOG_MASK_KEYS: Tuple[str, ...] = ("secret", "token", "api_key", "private_key", "password")
 
-# =============================================================================
-# 38. Netron ONNX Visualization (§38, Axiom 16)
-# =============================================================================
-
+# ======================================================================# 38. Netron ONNX Visualization (§38, Axiom 16)
+# ======================================================================
 PORT_NETRON = 8082
 NETRON_DEFAULT_MODEL = "./models/regime_classifier.onnx"
 NETRON_MODELS_DIR = "./models"

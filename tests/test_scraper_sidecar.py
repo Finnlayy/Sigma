@@ -1,13 +1,11 @@
 """
-=========================================================
-Datei:      tests/test_scraper_sidecar.py
+==================================================Datei:      tests/test_scraper_sidecar.py
 Zweck:      §6 Loop C — Vertragstests für das Scraper-Sidecar
             (`app/scraper/*`): Endpunkte laut `bp.SCRAPER_ENDPOINTS`,
             Cache, Rate-Limit, Retry, Stale-Serve und der
             deterministische Offline-Fallback.
 System:     Manas: Ciel Core Matrix — Projekt:Sigma
-=========================================================
-"""
+=================================================="""
 from __future__ import annotations
 
 import os
@@ -23,10 +21,8 @@ from app.scraper.vendor_bridge import (VendorBridge, VendorUnavailable, _unwrap,
                                        _unwrap_list, normalize_candles)
 
 
-# =============================================================================
-# Cache & Rate Limit
-# =============================================================================
-
+# ======================================================================# Cache & Rate Limit
+# ======================================================================
 def test_ttl_cache_hit_and_expiry():
     cache = TTLCache(max_entries=4)
     cache.set("k", {"v": 1})
@@ -59,10 +55,8 @@ def test_token_bucket_limits_and_recovers():
     assert snap["rejected"] == 1 and snap["granted"] == 3
 
 
-# =============================================================================
-# Vendor-Bridge
-# =============================================================================
-
+# ======================================================================# Vendor-Bridge
+# ======================================================================
 def test_normalize_candles_sorts_and_converts_ms():
     rows = normalize_candles([
         {"timestamp": 1_700_000_060_000, "open": 2, "high": 3, "low": 1, "close": 2.5, "volume": 9},
@@ -148,10 +142,8 @@ def test_offline_bridge_is_never_available():
     assert bridge.available is False
 
 
-# =============================================================================
-# Synthetic Fallback
-# =============================================================================
-
+# ======================================================================# Synthetic Fallback
+# ======================================================================
 def test_synthetic_candles_are_deterministic_and_ordered():
     a = synthetic.candles("KRAKEN", "XBTUSD", 15, 50, now=1_800_000_000)
     b = synthetic.candles("KRAKEN", "XBTUSD", 15, 50, now=1_800_000_000)
@@ -175,10 +167,8 @@ def test_synthetic_movers_respect_category():
     assert all(row["change"] < 0 for row in losers)
 
 
-# =============================================================================
-# HTTP-Vertrag
-# =============================================================================
-
+# ======================================================================# HTTP-Vertrag
+# ======================================================================
 @pytest.fixture(scope="module")
 def client():
     os.environ["SIGMA_SCRAPER_OFFLINE"] = "1"      # kein Netz in Tests
@@ -281,10 +271,8 @@ def test_config_endpoint_exposes_settings(client):
     assert body["vendor"]["offline_mode"] is True
 
 
-# =============================================================================
-# Vendor-Tree Vollständigkeit (§6 "Vendor")
-# =============================================================================
-
+# ======================================================================# Vendor-Tree Vollständigkeit (§6 "Vendor")
+# ======================================================================
 VENDOR_DATA = os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
     "vendor", "tradingview-scraper", "tradingview_scraper", "data",

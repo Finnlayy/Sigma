@@ -730,6 +730,23 @@ export const sigmaApi = {
   clearDiagnostics: () => post<any>("/api/v1/diagnostics/clear", {}),
   diagnosticsExportUrl: () => "/api/v1/diagnostics/export",
 
+  // LuxAlgo × Sigma Synthesis (Pine v6 + Prop Sim)
+  luxalgoHealth: () => request<any>("/api/v1/luxalgo/health"),
+  luxalgoTools: () => request<any>("/api/v1/luxalgo/tools"),
+  luxalgoLibrarySearch: (query: string, limit = 10) =>
+    request<any>(`/api/v1/luxalgo/library/search?query=${encodeURIComponent(query)}&limit=${limit}`),
+  luxalgoLibraryConcept: (slug: string) => request<any>(`/api/v1/luxalgo/library/concept/${encodeURIComponent(slug)}`),
+  luxalgoLibraryIndicator: (slug: string) => request<any>(`/api/v1/luxalgo/library/indicator/${encodeURIComponent(slug)}`),
+  pinetsHealth: () => request<any>("/api/v1/pinets/health"),
+  pinetsValidate: (code: string) => post<any>("/api/v1/pinets/validate", { code }),
+  pinetsRun: (body: { code: string; symbol?: string; interval?: number; candles?: number; warmup?: number }) =>
+    post<any>("/api/v1/pinets/run", body),
+  propSimHealth: () => request<any>("/api/v1/prop-sim/health"),
+  propSimSimulate: (body: Record<string, unknown>) => post<any>("/api/v1/prop-sim/simulate", body),
+  propSimFromM8: (body: Record<string, unknown>) => post<any>("/api/v1/prop-sim/from-m8", body),
+
+  // §32 Kraken Paper Lab
+
   // §32 Kraken Paper Lab
   paperLab: (limit = 50) => request<any>(`/api/v1/paper-lab?limit=${limit}`),
   paperLabStrategy: (strategyId: string) =>

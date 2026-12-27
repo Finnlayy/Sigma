@@ -1,10 +1,8 @@
 """
-=========================================================
-Datei:      app/mcp/KrakenMCPBridge.py (v1.6.2)
+==================================================Datei:      app/mcp/KrakenMCPBridge.py (v1.6.2)
 Zweck:      Verdrahtung & LLM Passkey Intercept Gate für ~149 MCP Tools
 Knoten:     Jaune (Carrera-Engine)
-=========================================================
-Read-only Tools → Paper-Daten direkt.
+==================================================Read-only Tools → Paper-Daten direkt.
 Mutative Tools  → Passkey-Intercept (settingsToken) erforderlich.
 [MOCK-SEAM] Die Tool-Ausführung läuft gegen den Paper-Store; die echte
 Kraken-API-Anbindung (ccxt pro) wird im LAN-Produktionsbetrieb an

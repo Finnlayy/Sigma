@@ -1,13 +1,11 @@
 """
-=========================================================
-Datei:      app/scraper/vendor_bridge.py
+==================================================Datei:      app/scraper/vendor_bridge.py
 Zweck:      §6 — Adapter auf `vendor/tradingview-scraper`.
             Lazy Import, Retry/Backoff, einheitliche Fehler
             und Normalisierung auf das Sigma-Candle-Schema.
 System:     Manas: Ciel Core Matrix — Projekt:Sigma
 Knoten:     Blanche (Datenabfrage)
-=========================================================
-"""
+=================================================="""
 from __future__ import annotations
 
 import logging
@@ -53,6 +51,12 @@ class VendorBridge:
             return self._modules
         self.ensure_path()
         try:
+            from tradingview_scraper.symbols.fundamental_graphs import FundamentalGraphs
+            from tradingview_scraper.symbols.market_movers import MarketMovers
+            from tradingview_scraper.symbols.overview import Overview
+            from tradingview_scraper.symbols.screener import Screener
+            from tradingview_scraper.symbols.stream import Streamer
+            from tradingview_scraper.symbols.technicals import Indicators
             with preserve_root_logging():  # Vendor setzt beim Import Root-Logging auf DEBUG
                 from tradingview_scraper.symbols.fundamental_graphs import FundamentalGraphs
                 from tradingview_scraper.symbols.market_movers import MarketMovers
@@ -144,6 +148,7 @@ class VendorBridge:
         raise VendorUnavailable(self._last_error or f"{label} failed")
 
     # ----------------------------------------------------------------- ohlcv
+    def ohlcv(self, exchange: str, ticker: str, timeframe: str, candles: int) -> List[Dict[str, Any]]:
     def live_ohlcv(self, exchange: str, ticker: str, timeframe: str,
                    candles: int) -> Optional[List[Dict[str, Any]]]:
         """Kerzen aus dem dauerhaften Live-Stream, None solange er (noch) keine hat."""
@@ -160,6 +165,7 @@ class VendorBridge:
         streamer_cls = mods["Streamer"]
 
         def _run() -> List[Dict[str, Any]]:
+            streamer = streamer_cls(export_result=True, export_type="json")
             # export_result=True sammelt die Kerzen; nur das Schreiben einer
             # JSON-Datei pro Abruf (export/) wird abgeschaltet.
             streamer = streamer_cls(export_result=True, export_type="json")

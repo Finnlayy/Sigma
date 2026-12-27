@@ -1,11 +1,9 @@
 """
-=========================================================
-Datei:      app/scraper/settings.py
+==================================================Datei:      app/scraper/settings.py
 Zweck:      §6 / §9 — Konfiguration des Scraper-Sidecars.
             Reihenfolge: Blueprint-Default -> SIGMA_*-Env.
 System:     Manas: Ciel Core Matrix — Projekt:Sigma
-=========================================================
-"""
+=================================================="""
 from __future__ import annotations
 
 import os

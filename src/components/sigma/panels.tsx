@@ -1,5 +1,6 @@
 import DesktopServicesPanel from "./DesktopServicesPanel";
 import M8StateEnginePanel from "../quant/M8StateEnginePanel";
+import { LuxAlgoLibraryPanel, PinetsRunnerPanel, PropFirmSimPanel, LuxAlgoChartPanel } from "./LuxAlgoPanels";
 import { z } from "zod";
 /**
  * =========================================================
@@ -2702,6 +2703,10 @@ export const PANEL_TITLES: Record<string, string> = {
   RegimePanel: "Regimes",
   ExecutionRiskPanel: "Execution Risk",
   M8StateEnginePanel_: "M8 State Engine",
+  LuxAlgoLibraryPanel: "LuxAlgo Library",
+  PinetsRunnerPanel: "PineTS Runner",
+  PropFirmSimPanel: "Prop Firm Sim",
+  LuxAlgoChartPanel: "Vela Chart",
   AcademyRegistryPanel: "Academy Registry",
   SettingsPanel: "Settings",
   QuantumRegimePanel_: "Quantum Regime",

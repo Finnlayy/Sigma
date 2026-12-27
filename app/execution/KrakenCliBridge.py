@@ -1,13 +1,11 @@
 """
-=========================================================
-Datei:      app/execution/KrakenCliBridge.py
+==================================================Datei:      app/execution/KrakenCliBridge.py
 Zweck:      §4.3 / §17.3 / §20 — Order-Ausführung über die Kraken CLI 0.4.1.
             `kraken order|paper|futures …` Subprozess (kein totes `trade`/`account`),
             native Bracket-SL, Text-basiertes Error-Parsing (schlägt Exit-Code).
 System:     Manas: Ciel Core Matrix — Projekt:Sigma
 Knoten:     Jaune (Carrera-Engine) / Execution
-=========================================================
-
+==================================================
 Sicherheitsvertrag:
   * Live nur wenn `SIGMA_LIVE_TRADING=1` **und** Telemetry `LIVE_APPROVED`.
   * Sonst SIM-Modus: identische Rückgabestruktur, kein Subprozess.
@@ -561,8 +559,6 @@ class _CliBreaker:
 
 
 CLI_BREAKER = _CliBreaker()
-
-
 def _subprocess_runner(argv: List[str], timeout_s: float) -> tuple[str, str, int]:
     if not argv:
         return "", "EGeneral:Invalid arguments — empty argv", 1

@@ -1,12 +1,10 @@
 """
-=========================================================
-Datei:      tests/test_frontend_terminal.py
+==================================================Datei:      tests/test_frontend_terminal.py
 Zweck:      Blueprint §3.2 / §8 — der Sigma-Terminal-Frontend-
             Layer muss exakt die hart kodierte Panel-Registry
             und die 4 Layout-Presets implementieren.
 System:     Manas: Ciel Core Matrix — Projekt:Sigma
-=========================================================
-"""
+=================================================="""
 from __future__ import annotations
 
 import os
