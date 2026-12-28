@@ -240,13 +240,12 @@ def test_bot_lifecycle_via_api(client):
         "strategy_id": "api_strat", "symbol": "BTC/USD", "budget_eur": 500}).json()
     bot_id = created["bot_id"]
     assert created["capital_eur"] == 500
-    assert created["execution_mode"] == bp.ExecutionMode.KRAKEN_PAPER.value
     listed = client.get("/api/v1/bots").json()
     card = next(b for b in listed["bots"] if b["bot_id"] == bot_id)
     assert card["runner_status"] == "PAUSED"
     assert card["capital_eur"] == 500
     assert card["xp_strikes"] == {"xp": 0, "strikes": 0}
-    assert card["execution_mode"] == bp.ExecutionMode.KRAKEN_PAPER.value
+    assert card["execution_mode"] == created["execution_mode"]
     assert listed["total_budget_eur"] == 500
     assert client.post(f"/api/v1/bots/{bot_id}/start").json()["bot"]["runner_status"] == "RUNNING"
 

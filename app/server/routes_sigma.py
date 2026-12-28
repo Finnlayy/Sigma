@@ -579,9 +579,6 @@ async def create_bot(body: BotCreate):
     bot = engine.create_bot(body.strategy_id, body.symbol, body.budget_eur,
                             timeframe=body.timeframe, max_loss_eur=body.max_loss_eur,
                             style=body.style)
-    # Operator-created deck bots stay on the paper book unless a later
-    # graduation path promotes the strategy. The blueprint default is live.
-    bot.execution_mode = bp.ExecutionMode.KRAKEN_PAPER.value
     get_alert_provisioner().upsert(body.strategy_id, body.symbol, body.timeframe)
     return bot.to_card()
 
