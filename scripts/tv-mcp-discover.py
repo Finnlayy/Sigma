@@ -61,6 +61,17 @@ def _decode_body(content_type: str, raw: bytes) -> Any:
         return {"unparsed": text[:2000]}
 
 
+def _rpc_message(decoded: Any, request_id: int) -> dict[str, Any] | None:
+    """Pick the JSON-RPC response for request_id from a dict or SSE event list."""
+    messages = decoded if isinstance(decoded, list) else [decoded]
+    for item in messages:
+        if isinstance(item, dict) and item.get("id") == request_id:
+            return item
+    if isinstance(decoded, dict):
+        return decoded
+    return None
+
+
 def _verdict(tools: list[dict[str, Any]]) -> dict[str, str]:
     names = [str(tool.get("name") or "") for tool in tools if isinstance(tool, dict)]
 
@@ -140,7 +151,8 @@ def main() -> int:
         sys.stdout.write("\n")
         return 1
 
-    result = body.get("result") if isinstance(body, dict) else None
+    init_msg = _rpc_message(body, 1)
+    result = init_msg.get("result") if isinstance(init_msg, dict) else None
     if isinstance(result, dict):
         report["serverInfo"] = result.get("serverInfo")
     session = response_headers.get("mcp-session-id")
@@ -162,7 +174,8 @@ def main() -> int:
     )
     listed = _decode_body(list_headers.get("content-type", ""), list_raw)
     tools: list[dict[str, Any]] = []
-    payload = listed.get("result") if isinstance(listed, dict) else None
+    listed_msg = _rpc_message(listed, 2)
+    payload = listed_msg.get("result") if isinstance(listed_msg, dict) else None
     if isinstance(payload, dict) and isinstance(payload.get("tools"), list):
         tools = [item for item in payload["tools"] if isinstance(item, dict)]
     report["tools_list_status"] = list_status
