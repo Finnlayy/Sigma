@@ -414,7 +414,7 @@ export function VirtualBotDeck() {
                 {bot.trigger_path ? ` · ${bot.trigger_path}` : ""}
               </span>
               <span>
-                XP {bot.xp_strikes.xp} · Strikes {bot.xp_strikes.strikes}
+                XP {bot.xp_strikes?.xp ?? 0} · Strikes {bot.xp_strikes?.strikes ?? 0}
               </span>
               <span
                 className={
