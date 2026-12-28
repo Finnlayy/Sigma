@@ -198,7 +198,7 @@ export function WorkspaceStatus({
       </span>
       <span className="ml-auto hidden whitespace-nowrap md:inline">
         L{health?.blueprint?.autonomy_level ?? 4} · v
-        {health?.blueprint?.blueprint_version ?? "1.2.0"}
+        {health?.blueprint?.blueprint_version ?? "3.0"}
       </span>
     </div>
   );

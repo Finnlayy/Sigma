@@ -148,7 +148,6 @@ class VendorBridge:
         raise VendorUnavailable(self._last_error or f"{label} failed")
 
     # ----------------------------------------------------------------- ohlcv
-    def ohlcv(self, exchange: str, ticker: str, timeframe: str, candles: int) -> List[Dict[str, Any]]:
     def live_ohlcv(self, exchange: str, ticker: str, timeframe: str,
                    candles: int) -> Optional[List[Dict[str, Any]]]:
         """Kerzen aus dem dauerhaften Live-Stream, None solange er (noch) keine hat."""
