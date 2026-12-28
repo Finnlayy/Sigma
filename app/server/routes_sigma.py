@@ -560,7 +560,17 @@ async def memory_check(request: Request, force: bool = False,
 @router.get("/api/v1/bots")
 async def list_bots():
     engine = get_virtual_bot_engine()
-    return {"bots": engine.list_cards(), **engine.snapshot()}
+    snap = engine.snapshot()
+    # snapshot()["bots"] is the raw dataclass dump and would overwrite the
+    # card contract the Virtual Bot Deck reads (runner_status, xp_strikes, …).
+    return {
+        "bots": engine.list_cards(),
+        "total_budget_eur": snap["total_budget_eur"],
+        "total_equity_eur": snap["total_equity_eur"],
+        "total_swept_eur": snap["total_swept_eur"],
+        "exchange": snap["exchange"],
+        "regulatory_region": snap["regulatory_region"],
+    }
 
 
 @router.post("/api/v1/bots")
